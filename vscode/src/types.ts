@@ -31,6 +31,7 @@ export interface Presence {
   recent?: { at: string; text: string }[]; // oldest first
   pending?: number; // unread mail targeted at the agent
   context?: Context; // of the session's latest model reply
+  version?: string; // of the adapter, "0.3.3 (81c25a6)"; absent from older ones
 }
 
 // How many tokens the latest model reply was given; the window's size is not known.

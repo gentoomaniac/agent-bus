@@ -275,3 +275,25 @@ func TestPublisherLogsWhenPublishingFailsAndRecovers(t *testing.T) {
 		t.Errorf("logged again while publishing works: %q", logged)
 	}
 }
+
+func TestPublisherPublishesItsVersion(t *testing.T) {
+	sink := &fakeSink{}
+	publisher := NewPublisher(sink, 30*time.Second, func() time.Time { return start })
+	publisher.Version = "0.3.3 (81c25a6)"
+	publisher.Step(context.Background())
+	if got := sink.published[0].Version; got != "0.3.3 (81c25a6)" {
+		t.Errorf("published version %q", got)
+	}
+}
+
+func TestCleanVersionKeepsAReleaseAndCommitAndNothingElse(t *testing.T) {
+	if got := CleanVersion("0.3.3 (81c25a6)"); got != "0.3.3 (81c25a6)" {
+		t.Errorf("a plain version became %q", got)
+	}
+	if got := CleanVersion("1.0\x1b[31m<script>alert(1)</script>\n"); got != "1.031mscriptalert(1)script" {
+		t.Errorf("a hostile version became %q", got)
+	}
+	if got := CleanVersion(strings.Repeat("9", 1<<20)); len(got) != 60 {
+		t.Errorf("a megabyte of version became %d bytes", len(got))
+	}
+}

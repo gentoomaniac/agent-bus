@@ -1424,6 +1424,7 @@ function renderDetail() {
     el("h2", { class: "cut", title: state.detailAgent }, state.detailAgent),
     el("div", { class: "entry" }, el("span", { class: "dot " + stateClass(view.state) }), view.state + since),
     ...(view.context ? [el("div", { class: "entry" }, "Context: " + contextLong(view.context))] : []),
+    ...(view.version ? [el("div", { class: "entry" }, "Version: " + view.version)] : []),
     ...(view.pending ? [el("div", { class: "entry" }, view.pending + " unread targeted")] : []),
     ...(workers.length ? [el("h2", {}, "Workers"), ...workers] : []),
     el("h2", {}, "Recent activity"), ...(recent.length ? recent : [el("div", { class: "entry muted" }, "none")]));

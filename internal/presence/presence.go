@@ -93,6 +93,7 @@ type Record struct {
 	Recent        []Entry   `json:"recent,omitempty"`  // oldest first
 	Pending       int       `json:"pending,omitempty"` // targeted mail the agent has not marked read
 	Context       *Context  `json:"context,omitempty"` // of the session's latest model reply
+	Version       string    `json:"version,omitempty"` // of the adapter: "0.3.3 (81c25a6)"; absent from older ones
 }
 
 // StateAt is the state a reader shows: offline when the record says so or its last heartbeat is
@@ -262,4 +263,16 @@ func errorKind(kind string) string {
 		return "unknown"
 	}
 	return kind[:min(len(kind), 30)]
+}
+
+// CleanVersion keeps a published version to the characters a release and commit use, at most 60:
+// a record comes from a peer and the version is shown to the owner as it is.
+func CleanVersion(version string) string {
+	version = strings.Map(func(r rune) rune {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune(".+_ ()-", r) {
+			return r
+		}
+		return -1
+	}, version)
+	return version[:min(len(version), 60)]
 }

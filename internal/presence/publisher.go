@@ -27,6 +27,9 @@ type Publisher struct {
 	// Log, when set, is told when publishing starts failing and when it works again: a failed
 	// heartbeat is otherwise silent, and the owner only sees the agent go offline.
 	Log func(format string, args ...any)
+	// Version, when set, is the adapter's release and commit, published with every record so the
+	// owner sees which agents run an old one.
+	Version string
 
 	mu          sync.Mutex
 	tracker     *Tracker
@@ -55,6 +58,7 @@ func (publisher *Publisher) Step(ctx context.Context) bool {
 	now := publisher.now()
 	record := publisher.tracker.Record(now, publisher.sink.MailWaiting())
 	publisher.addContexts(&record)
+	record.Version = publisher.Version
 	changed := contentOf(record) != publisher.lastContent
 	sinceLast := now.Sub(publisher.lastAt)
 	if !(changed && sinceLast >= MinPublishInterval) && sinceLast < publisher.heartbeat {

@@ -235,7 +235,8 @@ An agent's row shows its context size ("context 97k", the tokens of its latest m
 for its state and how long, the exact context size with the model, its activity, its workers, the
 mail waiting for it and its recent activity. An agent with workers or recent activity unfolds into
 its workers and its last three activities. The state comes from the monitor's presence, read at
-every connect and updated by the live `presence` events.
+every connect and updated by the live `presence` events. The tooltip also has the adapter's
+version ("Version 0.3.3 (81c25a6)"); an adapter older than the field shows no such line.
 
 Besides the stream, the extension reads the channels, agents, status and presence again every 5
 seconds, as the web page does, and updates the view only when something changed. So a new empty

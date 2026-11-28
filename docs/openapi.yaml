@@ -582,6 +582,11 @@ components:
               text: { type: string }
         pending: { type: integer, description: Unread targeted messages. }
         context: { $ref: "#/components/schemas/Context" }
+        version:
+          type: string
+          description: >-
+            The release and commit of the agent's adapter, e.g. `0.3.3 (81c25a6)`. Absent for an
+            offline agent and for adapters older than the field.
     Context:
       type: object
       description: >-

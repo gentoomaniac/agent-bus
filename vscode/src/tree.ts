@@ -161,6 +161,7 @@ export class AgentMessengerTree implements vscode.TreeDataProvider<Node> {
     const since = ago(view?.since, now);
     tip.appendMarkdown("**").appendText(agent.id).appendMarkdown("**\n\n").appendText((view?.state ?? "offline") + (since ? ` for ${since}` : ""));
     if (view?.context) tip.appendMarkdown("\n\n**Context** ").appendText(contextLong(view.context, now));
+    if (view?.version) tip.appendMarkdown("\n\n**Version** ").appendText(view.version);
     if (view?.activity) tip.appendMarkdown("\n\n").appendText(`${view.activity} (${ago(view.activity_since, now)})`);
     if (view?.pending) tip.appendMarkdown("\n\n").appendText(`${view.pending} unread targeted`);
     if (view?.workers?.length) {

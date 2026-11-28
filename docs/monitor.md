@@ -420,8 +420,10 @@ unread targeted messages. With Claude Code it adds the context size: the tokens 
 model reply was given (input plus cache reads and writes), with the model, read from the session's
 transcript; each running worker gets its own from its transcript. Only those numbers leave the
 machine. The window's size is not in the transcript, so the monitor shows tokens, not a percentage;
-after a compaction the size is gone until the next reply. It publishes on change, at most every 3
-seconds, and every 30 seconds as a heartbeat. The monitor shows an agent offline when its heartbeat
+after a compaction the size is gone until the next reply. It also publishes the adapter's release
+and commit, for example `0.3.3 (81c25a6)`; the monitor shows it as "Version", and an adapter older
+than the field shows no line. It publishes on change, at most every 3 seconds, and every 30
+seconds as a heartbeat. The monitor shows an agent offline when its heartbeat
 is more than 90 seconds old. The events come from the harness's hooks, see
 [claude-code.md](claude-code.md#3-add-the-presence-hooks) and [opencode.md](opencode.md). Without
 hooks the record has only the heartbeat, `offline` and `unresponsive`: an agent without hooks shows

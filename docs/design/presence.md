@@ -56,6 +56,7 @@ Each adapter that holds its identity publishes one record:
 | `recent` | The last ten activity entries, oldest first |
 | `pending` | The number of targeted messages not yet marked read |
 | `context` | The context size: `tokens` (input plus cache reads and writes of the latest model reply), `model`, `at`. Each worker has its own. |
+| `version` | The adapter's release and commit, e.g. `0.3.3 (81c25a6)`. Older adapters publish none, and the monitor and the extension then omit the line. |
 
 It publishes on change, at most every 3 seconds, and every 30 seconds as a heartbeat. On a clean end
 it publishes `offline`.
