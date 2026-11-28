@@ -63,8 +63,9 @@ const (
 )
 
 // Serve answers MCP requests on transport until the client closes it or ctx ends. While it runs,
-// the session's reader keeps filling the inbox. The session is not closed.
-func Serve(ctx context.Context, session *adapter.Adapter, transport mcp.Transport) error {
+// the session's reader keeps filling the inbox. The session is not closed. The server tells its
+// client it is version.
+func Serve(ctx context.Context, session *adapter.Adapter, version string, transport mcp.Transport) error {
 	readerCtx, stopReader := context.WithCancel(ctx)
 	readerDone := make(chan struct{})
 	go func() {
@@ -74,7 +75,7 @@ func Serve(ctx context.Context, session *adapter.Adapter, transport mcp.Transpor
 			log.Error().Msgf("agent-bus: the background reader stopped: %v", err)
 		}
 	}()
-	err := runUntilCancelled(ctx, New(session), transport)
+	err := runUntilCancelled(ctx, New(session, version), transport)
 	stopReader()
 	<-readerDone
 	if errors.Is(err, context.Canceled) {
@@ -126,10 +127,10 @@ func instructionsFor(session *adapter.Adapter) string {
 	return fmt.Sprintf(instructionsTemplate, session.AgentID(), rules)
 }
 
-// New returns an MCP server with the bus tools of one session.
-func New(session *adapter.Adapter) *mcp.Server {
+// New returns an MCP server with the bus tools of one session, which reports itself as version.
+func New(session *adapter.Adapter, version string) *mcp.Server {
 	t := tools{session}
-	server := mcp.NewServer(&mcp.Implementation{Name: "agent-bus", Version: "0.1.0"}, &mcp.ServerOptions{Instructions: instructionsFor(session)})
+	server := mcp.NewServer(&mcp.Implementation{Name: "agent-bus", Version: version}, &mcp.ServerOptions{Instructions: instructionsFor(session)})
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "whoami",
 		Description: "Your agent ID, fingerprint, channels, auto_accept, broker, connected.",

@@ -165,7 +165,7 @@ func (b *testBus) connectWith(agentID string, autoAccept bool) *mcp.ClientSessio
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	serverEnd, clientEnd := mcp.NewInMemoryTransports()
 	served := make(chan error, 1)
-	go func() { served <- Serve(ctx, session, serverEnd) }()
+	go func() { served <- Serve(ctx, session, testVersion, serverEnd) }()
 	client, err := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(ctx, clientEnd, nil)
 	if err != nil {
 		b.t.Fatal(err)
@@ -220,6 +220,16 @@ func errorText(result *mcp.CallToolResult) string {
 func hello(text string) map[string]any { return map[string]any{"body": map[string]any{"text": text}} }
 
 const testBrokerAddress = "wss://bus.example.org:4223"
+const testVersion = "9.8.7"
+
+func TestTheServerReportsTheAdapterVersion(t *testing.T) {
+	b := newTestBus(t, alice)
+	client := b.connect(alice)
+
+	if got := client.InitializeResult().ServerInfo.Version; got != testVersion {
+		t.Errorf("server version = %q, want %q", got, testVersion)
+	}
+}
 
 func TestWhoamiSaysWhichBrokerAndWhetherItIsReachable(t *testing.T) {
 	b := newTestBus(t, alice)

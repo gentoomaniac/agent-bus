@@ -187,7 +187,7 @@ func (cmd *MCPCmd) Run(ctx context.Context, cli *CLI, session *adapter.Adapter) 
 	} else {
 		defer stop()
 	}
-	return mcpserver.Serve(ctx, session, &mcp.StdioTransport{})
+	return mcpserver.Serve(ctx, session, version, &mcp.StdioTransport{})
 }
 
 // runDirectory keeps the directory in sync with busd until ctx ends, and syncs at once on SIGHUP.
