@@ -102,6 +102,8 @@ type Config struct {
 	ReadOnlyNote string
 	// Report is told about errors that do not stop the monitor, such as a failed read.
 	Report func(error)
+	// Version is the monitor's own release and commit, told in the status.
+	Version string
 	// OfflineAfter is how long an agent may go without a heartbeat before it is shown offline;
 	// zero means presence.OfflineAfter.
 	OfflineAfter time.Duration
@@ -497,6 +499,7 @@ func dmAgents(id string) ([]string, bool) {
 // Status says what the monitor can do besides reading.
 func (monitor *Monitor) Status() Status {
 	status := monitor.sendStatus()
+	status.Version = monitor.config.Version
 	switch {
 	case monitor.store.failure() != nil:
 		status.Search = "index_failed"

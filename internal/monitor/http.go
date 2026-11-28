@@ -49,6 +49,8 @@ type Status struct {
 	// Search is "indexing" while the word search is not ready, "index_failed" when writing the
 	// state file failed so that it misses new messages; absent when it works.
 	Search string `json:"search,omitempty"`
+	// Version is the monitor's own release and commit, for example "0.3.3 (81c25a6)".
+	Version string `json:"version,omitempty"`
 }
 
 // Handler serves the page and the JSON API under /api/v1. Everything but the page and the login

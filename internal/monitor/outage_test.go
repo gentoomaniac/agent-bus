@@ -104,3 +104,11 @@ func TestRunReturnsPromptlyWhenCancelledWhileEveryReadFails(t *testing.T) {
 		t.Fatal("Run is still waiting for its followers")
 	}
 }
+
+func TestStatusTellsTheMonitorsVersion(t *testing.T) {
+	fake := newFakeBus(t)
+	monitor := New(Config{Admin: fake, History: fake, Version: "0.3.3 (81c25a6)"})
+	if got := monitor.Status().Version; got != "0.3.3 (81c25a6)" {
+		t.Errorf("status version = %q", got)
+	}
+}

@@ -1,13 +1,13 @@
 import * as vscode from "vscode";
 import { Session } from "./session";
-import { APPROVE_HINT, Connection, describeConnection, describePending, statusBarText } from "./statusText";
+import { APPROVE_HINT, Connection, describeConnection, describePending, describeVersions, statusBarText } from "./statusText";
 
 // The status bar shows the bus connection when it is down, the unread mail aimed at the
 // monitor's agent (targets include it or @all) and the pending enrollments; it hides when there
 // is none of them. The Channels view's badge (on the side bar icon) shows every unread message,
 // its description the connection and its message the pending enrollments. Clicking the status bar
 // item opens the first channel with such mail.
-export function showUnreadIndicators(session: Session, tree: vscode.TreeView<unknown>): vscode.Disposable {
+export function showUnreadIndicators(session: Session, tree: vscode.TreeView<unknown>, extensionVersion: string): vscode.Disposable {
   const item = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left);
   item.command = "agentMessenger.openUnreadMail";
 
@@ -21,6 +21,7 @@ export function showUnreadIndicators(session: Session, tree: vscode.TreeView<unk
     item.text = text;
     item.tooltip = [
       session.loginRequired ? "" : `Agent Bus: ${connection.text}`,
+      session.loginRequired ? "" : describeVersions(extensionVersion, model.status),
       mail > 0 ? `${mail} unread message${mail === 1 ? "" : "s"} for ${model.self}` : "",
       pending ? `${pending}. ${APPROVE_HINT}` : "",
     ].filter(Boolean).join("\n");
@@ -40,4 +41,9 @@ export function showUnreadIndicators(session: Session, tree: vscode.TreeView<unk
 export function openUnreadMail(session: Session): void {
   const [first] = session.model.targetedUnreadChannels();
   if (first) void vscode.commands.executeCommand("agentMessenger.openChannel", first[0].id);
+}
+
+// The versions of the extension and of the monitor it talks to, in a message.
+export function showVersions(session: Session, extensionVersion: string): void {
+  void vscode.window.showInformationMessage(describeVersions(extensionVersion, session.model.status));
 }

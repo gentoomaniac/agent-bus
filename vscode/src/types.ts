@@ -48,6 +48,7 @@ export interface Status {
   note: string;
   password_set: boolean;
   pending_enrollments?: number; // agents waiting for approval (agent-busctl ca review); missing from an older monitor
+  version?: string; // the monitor's own release and commit; missing from an older monitor
 }
 
 export type MessageStatus = "verified" | "unknown_sender" | "rejected";

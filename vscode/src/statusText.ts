@@ -37,3 +37,9 @@ export function statusBarText(connection: Connection, mail: number, pending: num
     pending > 0 ? `$(person-add) ${pending}` : "",
   ].filter(Boolean).join("  ");
 }
+
+// "extension 0.1.0 · bus-monitor 0.3.3 (81c25a6)": what runs on each side of the connection. A
+// monitor older than its version field is left out.
+export function describeVersions(extensionVersion: string, status: Pick<Status, "version"> | undefined): string {
+  return [`extension ${extensionVersion}`, status?.version && `bus-monitor ${status.version}`].filter(Boolean).join(" · ");
+}

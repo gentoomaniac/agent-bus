@@ -211,6 +211,7 @@ Every error is JSON, `{"error": "<message for people>", "code": "<stable code>"}
 | `password_set`        | whether a password is required                                             |
 | `pending_enrollments` | how many enrollment requests wait for the owner; only when some wait (the monitor never approves) |
 | `search`              | absent when the search works; `indexing` while the monitor reads the stream into a state file (search answers `503` `indexing`), `index_failed` when writing the file failed (word searches answer `503` `index_failed` until a restart) |
+| `version`             | the monitor's own release and commit, for example `0.3.3 (81c25a6)`; absent from an older monitor |
 | `directory`           | `version` (the directory version busd last announced, as `<epoch prefix>/<revision>`, for example `3f9a1c2e/41`), `head_at`, and `error` while the registry or the catalogue cannot be read (presence apart) |
 
 ### Messages

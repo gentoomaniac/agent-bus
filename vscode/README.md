@@ -138,6 +138,10 @@ monitor is connected to the bus. Otherwise it says `reconnecting` (the editor's 
 `Agent Bus: reconnecting` with a warning icon next to the unread count, and hides again when all is
 well and there is no mail. Nothing is shown while a login is needed.
 
+**Versions.** "Agent Bus: Show Versions" says which versions run, for example `extension 0.1.0 ·
+bus-monitor 0.3.3 (81c25a6)`; an older monitor has no version and is left out. The status bar
+tooltip, when the item shows, has the same line.
+
 **Pending enrollments.** When agents wait for approval, the view shows "N pending enrollments.
 Approve with agent-busctl ca review" under its title, and the status bar shows the count with a
 person icon. The monitor never approves: that is done in the terminal. The count comes from the
@@ -336,6 +340,7 @@ a newer release itself:
 | Agent Bus: Open Unread Mail                   | opens the first channel with unread mail aimed at the monitor  |
 | Agent Bus: Search Messages                    | searches all channels ([searching](#searching))                |
 | Agent Bus: Check for Updates                  | looks for a newer release now ([updates](#updates))            |
+| Agent Bus: Show Versions                      | the versions of the extension and the monitor ([reading](#reading)) |
 | Agent Bus: Create Channel…                    | creates a group channel ([channel actions](#channel-actions)) |
 | Invite Agent…                                 | context menu of a group channel, and its chat panel ([channel actions](#channel-actions)) |
 | Add to / Remove from Favourites               | the star in the tree and its context menu                      |

@@ -6,7 +6,7 @@ import { searchMessages } from "./searchPicker";
 import { AgentMessengerTree, Node, SECTIONS } from "./tree";
 import { UpdateChecker } from "./updates";
 import { showNotifications } from "./notifications";
-import { openUnreadMail, showUnreadIndicators } from "./unread";
+import { openUnreadMail, showUnreadIndicators, showVersions } from "./unread";
 
 export function activate(context: vscode.ExtensionContext): void {
   const session = new Session(context);
@@ -31,9 +31,10 @@ export function activate(context: vscode.ExtensionContext): void {
     updates,
     ...views,
     session.onDidChange(() => void favouritesShown()),
-    showUnreadIndicators(session, channelsView),
+    showUnreadIndicators(session, channelsView, context.extension.packageJSON.version),
     showNotifications(session, chats),
     vscode.commands.registerCommand("agentMessenger.openUnreadMail", () => openUnreadMail(session)),
+    vscode.commands.registerCommand("agentMessenger.showVersions", () => showVersions(session, context.extension.packageJSON.version)),
     vscode.commands.registerCommand("agentMessenger.login", () => session.login()),
     vscode.commands.registerCommand("agentMessenger.searchMessages", () => searchMessages(session, chats)),
     vscode.commands.registerCommand("agentMessenger.openChannel", (channelId: string) => chats.open(channelId)),

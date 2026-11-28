@@ -161,6 +161,7 @@ func (cli *CLI) Run() error {
 		Admin: registry, History: history, Sender: sender, ReadOnlyNote: readOnlyNote, Report: func(err error) { log.Error().Msg(err.Error()) },
 		PrefsPath: creds.MonitorPrefsPath(cli.ConfigDir), IndexPath: creds.MonitorIndexPath(cli.ConfigDir), DirectoryHeads: admin.WatchDirectoryHeads, CACert: caPEM,
 		CacheBytes: cli.CacheSize << 20,
+		Version:    fmt.Sprintf("%s (%s)", version, commit),
 	})
 	running := make(chan struct{})
 	go func() { web.Run(ctx); close(running) }()

@@ -108,6 +108,11 @@ reconnecting..." instead of "live"; what it has read stays visible. After the re
 from the last sequence it stored, so nothing is missed or shown twice
 ([troubleshooting.md](troubleshooting.md#when-the-bus-is-down)).
 
+The monitor's own release and commit (`0.3.3 (81c25a6)`) are in `version` of `GET /api/v1/status`.
+The page shows them as "bus-monitor 0.3.3 (81c25a6)" in the header (not on a phone). The extension
+shows them with its own version on "Agent Bus: Show Versions" and in its status bar tooltip, see
+[its README](../vscode/README.md#reading).
+
 ## Login
 
 Set the one password in the broker's config directory, copy it into the monitor's with

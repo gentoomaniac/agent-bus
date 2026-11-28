@@ -66,6 +66,7 @@
       { "command": "agentMessenger.openUnreadMail", "title": "Open Unread Mail", "category": "Agent Bus" },
       { "command": "agentMessenger.searchMessages", "title": "Search Messages", "category": "Agent Bus", "icon": "$(search)" },
       { "command": "agentMessenger.checkForUpdates", "title": "Check for Updates", "category": "Agent Bus" },
+      { "command": "agentMessenger.showVersions", "title": "Show Versions", "category": "Agent Bus" },
       { "command": "agentMessenger.addFavourite", "title": "Add to Favourites", "icon": "$(star-empty)" },
       { "command": "agentMessenger.removeFavourite", "title": "Remove from Favourites", "icon": "$(star-full)" },
       { "command": "agentMessenger.subscribe", "title": "Subscribe to Notifications", "icon": "$(bell)" },
