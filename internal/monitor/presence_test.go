@@ -37,7 +37,7 @@ func working(updated time.Time) presence.Record {
 	return presence.Record{
 		State: presence.Working, Since: updated, Updated: updated, Activity: "Edit main.go", ActivitySince: updated,
 		Workers: []presence.Worker{{Description: "review", Since: updated}}, Pending: 2,
-		Version: "0.3.3 (81c25a6)",
+		Version: "0.3.3 (81c25a6)", NoHooks: true,
 	}
 }
 
@@ -72,7 +72,7 @@ func TestPresenceShowsAPublishedRecordAndOneStoredBeforeStart(t *testing.T) {
 	monitor := runPresenceMonitor(t, fake, 0)
 
 	view := waitForPresence(t, monitor, func(view Presence) bool { return view.State == presence.Working })
-	if view.Activity != "Edit main.go" || len(view.Workers) != 1 || view.Pending != 2 || view.Version != "0.3.3 (81c25a6)" {
+	if view.Activity != "Edit main.go" || len(view.Workers) != 1 || view.Pending != 2 || view.Version != "0.3.3 (81c25a6)" || !view.NoHooks {
 		t.Errorf("record stored before the start: %+v", view)
 	}
 

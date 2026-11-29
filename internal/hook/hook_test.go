@@ -63,8 +63,10 @@ type fakeSession struct {
 	asked  []string
 	events []presence.Event
 	marked []string
-	titled string
-	busErr error // why the fake adapter cannot reach the broker
+	// hooksHeard counts the requests the adapter was told a hook sent.
+	hooksHeard int
+	titled     string
+	busErr     error // why the fake adapter cannot reach the broker
 	// notices are the directory notices the adapter has for the agent.
 	notices []string
 	// mailForWaiter ends a WaitNewMail with the mail sent on it, like mail arriving at the adapter.
@@ -94,6 +96,8 @@ func (session *fakeSession) PeekNewMail() ([]adapter.Message, int, error) {
 func (session *fakeSession) MarkNotified(ids []string) {
 	session.marked = append(session.marked, ids...)
 }
+
+func (session *fakeSession) HookHeard() { session.hooksHeard++ }
 
 func (session *fakeSession) BusUnavailable() error { return session.busErr }
 

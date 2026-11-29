@@ -70,6 +70,8 @@ type Session interface {
 	MarkNotified(ids []string)
 	TakeDirectoryNotices() []string
 	Event(presence.Event)
+	// HookHeard notes that a hook sent a request, of any kind.
+	HookHeard()
 	// BusUnavailable is why the adapter cannot reach the broker, or nil.
 	BusUnavailable() error
 }
@@ -160,6 +162,7 @@ func serve(connection net.Conn, session Session, waiter *currentWaiter, brokerOu
 	if json.NewDecoder(connection).Decode(&asked) != nil {
 		return
 	}
+	session.HookHeard()
 	var messages []adapter.Message
 	var unread int
 	var err error

@@ -106,6 +106,7 @@
   .agent-line .label { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .agent-line .state { flex: none; padding-left: 6px; white-space: nowrap; }
   .agent-sub { margin-left: var(--sub-indent); font-size: var(--font-s); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .agent-sub.warn, #agent-detail .entry.warn { color: var(--warn); }
   #agent-detail { border-top: 1px solid var(--border); padding-bottom: 12px; }
   #agent-detail .entry { padding: 2px 12px; font-size: var(--font-s); overflow-wrap: anywhere; }
   h2.cut { display: block; }
@@ -1398,13 +1399,19 @@ function agentLine(agentId, view) {
 }
 
 // The context size, "N workers" and what the agent is doing, with how long.
+// An agent whose adapter heard from no hook gets the warning on its own line.
+const noHooksShort = "no hooks: mail waits until the agent looks";
+const noHooksLong = noHooksShort + ". Add the hooks (docs/troubleshooting.md, \"Hooks never fire\").";
+
 function agentSummary(view) {
   const parts = [];
   if (view.context) parts.push(contextShort(view.context));
   if (view.workers && view.workers.length) parts.push(view.workers.length + (view.workers.length === 1 ? " worker" : " workers"));
   if (view.activity) parts.push(view.activity + " (" + ago(view.activity_since) + ")");
   const text = parts.join(" \u00b7 ");
-  return parts.length ? el("div", { class: "agent-sub", title: text }, text) : "";
+  const summary = parts.length ? el("div", { class: "agent-sub", title: text }, text) : "";
+  if (!view.no_hooks) return summary;
+  return el("div", {}, summary, el("div", { class: "agent-sub warn", title: noHooksLong }, noHooksShort));
 }
 
 function showDetail(agentId) {
@@ -1426,6 +1433,7 @@ function renderDetail() {
     el("div", { class: "entry" }, el("span", { class: "dot " + stateClass(view.state) }), view.state + since),
     ...(view.context ? [el("div", { class: "entry" }, "Context: " + contextLong(view.context))] : []),
     ...(view.version ? [el("div", { class: "entry" }, "Version: " + view.version)] : []),
+    ...(view.no_hooks ? [el("div", { class: "entry warn" }, noHooksLong)] : []),
     ...(view.pending ? [el("div", { class: "entry" }, view.pending + " unread targeted")] : []),
     ...(workers.length ? [el("h2", {}, "Workers"), ...workers] : []),
     el("h2", {}, "Recent activity"), ...(recent.length ? recent : [el("div", { class: "entry muted" }, "none")]));

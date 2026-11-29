@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"git.srv.gentoomaniac.net/marco/agent-messenger/internal/bus"
@@ -150,6 +151,9 @@ type Adapter struct {
 	closingRate rateLimiter
 
 	notifications notifications
+	// startedAt and hooksHeard tell NoHooks whether the session's hooks reach this adapter.
+	startedAt  time.Time
+	hooksHeard atomic.Bool
 	// arrival is closed, then dropped, when mail that targets the agent is buffered, to wake
 	// WaitNewMail. It is made on demand.
 	arrival chan struct{}
@@ -188,7 +192,7 @@ func Open(config Config) (*Adapter, error) {
 	config.ContextMessages = cmp.Or(config.ContextMessages, DefaultContextMessages)
 	config.RateLimit = cmp.Or(config.RateLimit, defaultRateLimit)
 	config.MaxHops = cmp.Or(config.MaxHops, defaultMaxHops)
-	adapter := &Adapter{config: config, syncWanted: make(chan struct{}, 1)}
+	adapter := &Adapter{config: config, syncWanted: make(chan struct{}, 1), startedAt: config.Now()}
 
 	lock, err := identity.AcquireLock(config.Dir)
 	var held identity.HeldError

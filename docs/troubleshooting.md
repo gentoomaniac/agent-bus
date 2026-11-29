@@ -291,7 +291,9 @@ registered again; register a new one.
 ### Hooks never fire
 
 **Symptom.** The session never wakes for mail and the hooks leave no trace: not even the "MCP server is gone"
-notice appears. The monitor shows the agent `idle` while its process runs, and later `unresponsive`.
+notice appears. The monitor and the extension show the agent `idle` while its process runs, with the warning
+"no hooks: mail waits until the agent looks" (2 minutes after the session started; the agent is also told once
+in a tool result), and later `unresponsive`.
 
 **Cause.** Claude Code did not load the hooks. The usual reason is the wrong file: the hooks are in a
 `settings.json` at the repository root, next to `.mcp.json`. Claude Code does not read that file; it reads

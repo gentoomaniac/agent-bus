@@ -16,6 +16,8 @@ const (
 type Sink interface {
 	PublishPresence(ctx context.Context, record Record) error
 	MailWaiting() Mail
+	// NoHooks says no hook of the session has reached the adapter (see NoHooksGrace).
+	NoHooks() bool
 }
 
 // Publisher publishes the record of one session when it changes, at most every
@@ -59,6 +61,7 @@ func (publisher *Publisher) Step(ctx context.Context) bool {
 	record := publisher.tracker.Record(now, publisher.sink.MailWaiting())
 	publisher.addContexts(&record)
 	record.Version = publisher.Version
+	record.NoHooks = record.State != Offline && publisher.sink.NoHooks()
 	changed := contentOf(record) != publisher.lastContent
 	sinceLast := now.Sub(publisher.lastAt)
 	if !(changed && sinceLast >= MinPublishInterval) && sinceLast < publisher.heartbeat {

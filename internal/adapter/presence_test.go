@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"git.srv.gentoomaniac.net/marco/agent-messenger/internal/presence"
 )
 
 func TestMailWaitingCountsTargetedMailAndTracksTheOldestUnseen(t *testing.T) {
@@ -72,5 +74,27 @@ func TestAnAckIsNeverUnseen(t *testing.T) {
 	poll(t, bobAdapter)
 	if mail := bobAdapter.MailWaiting(); mail.Pending != 1 || !mail.OldestUnseen.IsZero() {
 		t.Errorf("an unread ack: %+v, want it waiting but not unseen", mail)
+	}
+}
+
+func TestNoHooksAfterTheGraceUntilAHookIsHeard(t *testing.T) {
+	b := newTestBus(t)
+	b.register(alice)
+	a, _ := b.open(alice)
+
+	if a.NoHooks() {
+		t.Error("no hooks reported at the start: the first hook may still be on its way")
+	}
+	b.now = b.now.Add(presence.NoHooksGrace + time.Second)
+	if !a.NoHooks() {
+		t.Error("no hook in the grace period and after it")
+	}
+	a.HookHeard()
+	if a.NoHooks() {
+		t.Error("a hook was heard")
+	}
+	b.now = b.now.Add(24 * time.Hour)
+	if a.NoHooks() {
+		t.Error("a heard hook is not forgotten")
 	}
 }

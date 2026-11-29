@@ -90,11 +90,18 @@ type Record struct {
 	Activity      string    `json:"activity,omitempty"`
 	ActivitySince time.Time `json:"activity_since,omitzero"`
 	Workers       []Worker  `json:"workers,omitempty"`
-	Recent        []Entry   `json:"recent,omitempty"`  // oldest first
-	Pending       int       `json:"pending,omitempty"` // targeted mail the agent has not marked read
-	Context       *Context  `json:"context,omitempty"` // of the session's latest model reply
-	Version       string    `json:"version,omitempty"` // of the adapter: "0.3.3 (81c25a6)"; absent from older ones
+	Recent        []Entry   `json:"recent,omitempty"`   // oldest first
+	Pending       int       `json:"pending,omitempty"`  // targeted mail the agent has not marked read
+	Context       *Context  `json:"context,omitempty"`  // of the session's latest model reply
+	Version       string    `json:"version,omitempty"`  // of the adapter: "0.3.3 (81c25a6)"; absent from older ones
+	NoHooks       bool      `json:"no_hooks,omitempty"` // no hook reached the adapter: nothing tells the agent of mail
 }
+
+// NoHooksGrace is how long an adapter waits for its first hook before the record says there are
+// none. The SessionStart hook can race the MCP server's start by a while (the waiter looks for the
+// socket for two minutes), and a session may sit idle before its first prompt, which is the first
+// hook for a harness without a session start hook.
+const NoHooksGrace = 2 * time.Minute
 
 // StateAt is the state a reader shows: offline when the record says so or its last heartbeat is
 // more than offlineAfter ago (OfflineAfter unless a reader chooses otherwise).

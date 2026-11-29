@@ -27,10 +27,15 @@ export function contextLong(context: Context, now: number): string {
   return [context.tokens.toLocaleString("en-US") + " tokens", context.model, since && since + " ago"].filter(Boolean).join(" · ");
 }
 
+// The warning for an agent whose adapter heard from no hook, as the web page says it.
+export const noHooksShort = "no hooks: mail waits until the agent looks";
+export const noHooksLong = noHooksShort + '. Add the hooks (docs/troubleshooting.md, "Hooks never fire").';
+
 // "state · context · N workers · activity (since)" for an agent's row.
 export function describePresence(view: Presence | undefined, now: number): string {
   const parts = [view?.state ?? "offline"];
   if (view?.context) parts.push(contextShort(view.context));
+  if (view?.no_hooks) parts.push("⚠ " + noHooksShort);
   const workers = view?.workers?.length ?? 0;
   if (workers > 0) parts.push(workers + (workers === 1 ? " worker" : " workers"));
   if (view?.activity) {

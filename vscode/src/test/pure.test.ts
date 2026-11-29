@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ago, contextLong, contextShort, describePresence, presenceClass, recentActivity, shortTokens } from "../presence";
+import { ago, contextLong, contextShort, describePresence, noHooksShort, presenceClass, recentActivity, shortTokens } from "../presence";
 import { matchTargets, mentionBefore, mentionText, resolveTarget } from "../completion";
 import { categorize, channelNameProblem, describeChannel, destinationOf, dmChannelId, groupName, invitableAgents } from "../channels";
 import { byOwner, dmAgents, dmByOwner, dmOwners, groupBy, ownerOf, shortName } from "../names";
@@ -166,6 +166,12 @@ test("the context size reads short in a row and exact in a tooltip", () => {
   assert.equal(contextLong(context, now), "96,761 tokens · claude-opus-5-5 · 20s ago");
   assert.equal(contextLong({ tokens: 12 }, now), "12 tokens");
   assert.equal(describePresence({ agent: "a", state: "working", context, activity: "Read a.go" }, now), "working · context 97k · Read a.go");
+});
+
+test("an agent without hooks says so in its row", () => {
+  const now = Date.parse("2026-11-24T12:10:00Z");
+  assert.equal(describePresence({ agent: "a", state: "idle", no_hooks: true }, now), "idle · ⚠ " + noHooksShort);
+  assert.equal(describePresence({ agent: "a", state: "idle", no_hooks: false }, now), "idle");
 });
 
 test("recentActivity is newest first and limited", () => {

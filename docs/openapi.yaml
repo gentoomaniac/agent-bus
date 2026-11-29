@@ -588,6 +588,11 @@ components:
           description: >-
             The release and commit of the agent's adapter, e.g. `0.3.3 (81c25a6)`. Absent for an
             offline agent and for adapters older than the field.
+        no_hooks:
+          type: boolean
+          description: >-
+            True when no hook of the agent's session has reached its adapter, 2 minutes after the
+            adapter started: the agent is not told of mail and not woken when idle. Absent otherwise.
     Context:
       type: object
       description: >-

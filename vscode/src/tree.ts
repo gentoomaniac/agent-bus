@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import { categorize, describeChannel } from "./channels";
 import { byOwner, dmAgents, dmByOwner, dmOwners, groupBy, ownerOf, shortName } from "./names";
-import { ago, contextLong, contextShort, describePresence, recentActivity } from "./presence";
+import { ago, contextLong, contextShort, describePresence, noHooksLong, recentActivity } from "./presence";
 import { Session } from "./session";
 import { Agent, Channel, Presence } from "./types";
 
@@ -162,6 +162,7 @@ export class AgentMessengerTree implements vscode.TreeDataProvider<Node> {
     tip.appendMarkdown("**").appendText(agent.id).appendMarkdown("**\n\n").appendText((view?.state ?? "offline") + (since ? ` for ${since}` : ""));
     if (view?.context) tip.appendMarkdown("\n\n**Context** ").appendText(contextLong(view.context, now));
     if (view?.version) tip.appendMarkdown("\n\n**Version** ").appendText(view.version);
+    if (view?.no_hooks) tip.appendMarkdown("\n\n⚠ ").appendText(noHooksLong);
     if (view?.activity) tip.appendMarkdown("\n\n").appendText(`${view.activity} (${ago(view.activity_since, now)})`);
     if (view?.pending) tip.appendMarkdown("\n\n").appendText(`${view.pending} unread targeted`);
     if (view?.workers?.length) {

@@ -240,7 +240,10 @@ for its state and how long, the exact context size with the model, its activity,
 mail waiting for it and its recent activity. An agent with workers or recent activity unfolds into
 its workers and its last three activities. The state comes from the monitor's presence, read at
 every connect and updated by the live `presence` events. The tooltip also has the adapter's
-version ("Version 0.3.3 (81c25a6)"); an adapter older than the field shows no such line.
+version ("Version 0.3.3 (81c25a6)"); an adapter older than the field shows no such line. An agent
+none of whose hooks has reached its adapter 2 minutes after it started shows "⚠ no hooks: mail waits
+until the agent looks" in its row, and the tooltip points to
+[Hooks never fire](../docs/troubleshooting.md#hooks-never-fire).
 
 Besides the stream, the extension reads the channels, agents, status and presence again every 5
 seconds, as the web page does, and updates the view only when something changed. So a new empty

@@ -80,6 +80,22 @@ func TestSendDeliversTheEventToTheSessionOfItsParent(t *testing.T) {
 	}
 }
 
+func TestAnyRequestTellsTheAdapterAHookIsThere(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "sockets")
+	session := &fakeSession{}
+	stop, err := Listen(dir, session)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+
+	Ask(dir, Summary)
+	ConfirmTold(dir, nil)
+	if session.hooksHeard != 2 {
+		t.Errorf("the adapter was told of %d requests, want 2", session.hooksHeard)
+	}
+}
+
 func TestSendWithoutASessionFailsFast(t *testing.T) {
 	started := time.Now()
 	if Send(t.TempDir(), presence.Event{Kind: presence.EventStop}) {

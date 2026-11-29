@@ -22,6 +22,7 @@ type Presence struct {
 	Pending       int               `json:"pending,omitempty"`
 	Context       *presence.Context `json:"context,omitempty"`
 	Version       string            `json:"version,omitempty"`
+	NoHooks       bool              `json:"no_hooks,omitempty"`
 }
 
 // ownState is the state of the monitor's own identity: it publishes no presence, and is there as
@@ -42,6 +43,7 @@ func (monitor *Monitor) presenceOf(agent string, record presence.Record, now tim
 		return view
 	}
 	view.Activity, view.ActivitySince, view.Workers, view.Context, view.Version = record.Activity, record.ActivitySince, record.Workers, record.Context, presence.CleanVersion(record.Version)
+	view.NoHooks = record.NoHooks
 	return view
 }
 

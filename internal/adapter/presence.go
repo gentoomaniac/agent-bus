@@ -29,6 +29,16 @@ func (adapter *Adapter) Presence(ctx context.Context, agentID string) (record pr
 	return record, true, nil
 }
 
+// HookHeard records that a hook of the session sent the adapter a request: any one proves the
+// hooks are configured.
+func (adapter *Adapter) HookHeard() { adapter.hooksHeard.Store(true) }
+
+// NoHooks says no hook has reached the adapter although it has been up longer than
+// presence.NoHooksGrace. Once a hook is heard it stays false.
+func (adapter *Adapter) NoHooks() bool {
+	return !adapter.hooksHeard.Load() && adapter.Now().Sub(adapter.startedAt) > presence.NoHooksGrace
+}
+
 // MailWaiting tells the presence publisher how much targeted mail waits and since when the oldest
 // piece has gone unseen: no tool call has listed it, so the agent has not reacted to it. An ack
 // counts as waiting but never as unseen: no hook announces it, so nothing would make the agent look.

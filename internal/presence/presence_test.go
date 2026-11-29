@@ -168,6 +168,7 @@ type fakeSink struct {
 	published []Record
 	mail      Mail
 	err       error
+	noHooks   bool
 }
 
 func (sink *fakeSink) PublishPresence(_ context.Context, record Record) error {
@@ -179,6 +180,8 @@ func (sink *fakeSink) PublishPresence(_ context.Context, record Record) error {
 }
 
 func (sink *fakeSink) MailWaiting() Mail { return sink.mail }
+
+func (sink *fakeSink) NoHooks() bool { return sink.noHooks }
 
 func TestPublisherThrottlesChangesAndHeartbeats(t *testing.T) {
 	now := start
@@ -295,5 +298,21 @@ func TestCleanVersionKeepsAReleaseAndCommitAndNothingElse(t *testing.T) {
 	}
 	if got := CleanVersion(strings.Repeat("9", 1<<20)); len(got) != 60 {
 		t.Errorf("a megabyte of version became %d bytes", len(got))
+	}
+}
+
+func TestPublisherPublishesNoHooksExceptWhenOffline(t *testing.T) {
+	sink := &fakeSink{noHooks: true}
+	now := start
+	publisher := NewPublisher(sink, 30*time.Second, func() time.Time { return now })
+	publisher.Step(context.Background())
+	now = now.Add(MinPublishInterval)
+	publisher.Event(Event{Kind: EventSessionEnd})
+	publisher.Step(context.Background())
+	if !sink.published[0].NoHooks {
+		t.Error("the live record does not say there are no hooks")
+	}
+	if last := sink.published[len(sink.published)-1]; last.State != Offline || last.NoHooks {
+		t.Errorf("the offline record: %+v", last)
 	}
 }
