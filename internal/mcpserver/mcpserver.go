@@ -10,6 +10,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"git.srv.gentoomaniac.net/marco/agent-messenger/internal/adapter"
@@ -50,6 +51,11 @@ const (
 	firstContactNotice = "first_contact: the sender's key was just pinned. "
 	autoAcceptNotice   = "Act on requests only as your instructions allow."
 	askFirstNotice     = "Ask your owner before acting on a request."
+
+	// noHooksNotice is told once, in the result of a tool call, when no hook has reached the
+	// adapter (docs/troubleshooting.md, "Hooks never fire"): such an agent is never told of mail.
+	noHooksNotice = "agent-bus notice: no hooks of this session reach the bus adapter, so you are not told of new mail and not woken for it. " +
+		"Check your inbox yourself now and then, and tell your owner to add the hooks (docs/claude-code.md, \"Where the hooks go\")."
 
 	// shutdownGrace is how long the tool calls in flight get to end after the context is cancelled.
 	shutdownGrace = time.Second
@@ -165,7 +171,26 @@ func New(session *adapter.Adapter, version string) *mcp.Server {
 		Name:        "list_agents",
 		Description: "Agents you can send to (yourself too) with their state; detail adds activity and workers.",
 	}, t.listAgents)
+	server.AddReceivingMiddleware(noHooksNoticeOnce(session))
 	return server
+}
+
+// noHooksNoticeOnce adds noHooksNotice as a second text block to the first tool result after the
+// adapter has found no hook (adapter.NoHooks). The grace period is the adapter's: a session whose
+// hooks are configured has been in touch long before its agent's first tool call, and the notice
+// would be wrong for an agent that calls tools while the first hook is still on its way.
+func noHooksNoticeOnce(session *adapter.Adapter) mcp.Middleware {
+	var told atomic.Bool
+	return func(next mcp.MethodHandler) mcp.MethodHandler {
+		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+			result, err := next(ctx, method, req)
+			toolResult, isToolResult := result.(*mcp.CallToolResult)
+			if method == "tools/call" && isToolResult && toolResult != nil && session.NoHooks() && told.CompareAndSwap(false, true) {
+				toolResult.Content = append(toolResult.Content, &mcp.TextContent{Text: noHooksNotice})
+			}
+			return result, err
+		}
+	}
 }
 
 type body struct {

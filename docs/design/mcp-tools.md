@@ -63,6 +63,13 @@ One tool with an `action`, to keep the tool descriptions within their token budg
 - `leave` ends membership ([private channels](private-channels.md)).
 - `join` with `from="earliest"` also returns history through the read-only path.
 
+## The no-hooks notice
+
+When no hook of the session has reached the adapter 2 minutes after it started, the first tool
+result of any tool carries one more text block: hooks are not configured, so the agent is not told
+of mail and should check its inbox itself until its owner adds them. It is said once per process. The
+grace period is the same as for the presence record's `no_hooks` ([presence](presence.md)).
+
 ## How the tools reach the broker
 
 - **Planned:** the private-channel tools, `history`, `requests` and the registry and catalogue reads

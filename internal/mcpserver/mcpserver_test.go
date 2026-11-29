@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -119,7 +120,9 @@ type testBus struct {
 	// clockOffset moves the clock of the agents connected after it is set, so that messages
 	// sent meanwhile look old to them.
 	clockOffset time.Duration // read when an agent connects
-	brokerNote  string        // what whoami says about how the broker was chosen
+	// sinceStart moves the clock of every connected agent on, as time passing after the connect.
+	sinceStart atomic.Int64
+	brokerNote string // what whoami says about how the broker was chosen
 	// busd answers the channel requests of the agents connected after it is set; nil: none.
 	busd *fakeBusd
 }
@@ -153,7 +156,7 @@ func (b *testBus) connectWith(agentID string, autoAccept bool) *mcp.ClientSessio
 	config := adapter.Config{
 		AgentID: agentID, Dir: filepath.Join(b.configDir, agentID), Transport: fakeTransport{b.broker, agentID},
 		BrokerAddress: testBrokerAddress, BrokerNote: b.brokerNote, Directory: trust.DirectoryPath(b.configDir), AutoAccept: autoAccept,
-		Now: func() time.Time { return time.Now().Add(clockOffset) },
+		Now: func() time.Time { return time.Now().Add(clockOffset + time.Duration(b.sinceStart.Load())) },
 	}
 	if b.busd != nil {
 		config.ChannelLink, config.CACert = b.busd, b.busd.caPEM
@@ -864,5 +867,21 @@ func TestTheFirstContactNoticeComesOnlyWithAFirstContact(t *testing.T) {
 	}
 	if strings.Contains(second.Notice, "just pinned") || !strings.Contains(second.Notice, "UNTRUSTED") {
 		t.Errorf("notice without a first contact = %q", second.Notice)
+	}
+}
+
+func TestTheAgentIsToldOnceThatNoHooksReachIt(t *testing.T) {
+	b := newTestBus(t, alice)
+	client := b.connect(alice)
+
+	if text := errorText(call(t, client, "whoami", nil)); strings.Contains(text, "hooks") {
+		t.Errorf("told within the grace period: %s", text)
+	}
+	b.sinceStart.Store(int64(presence.NoHooksGrace + time.Second))
+	if text := errorText(call(t, client, "whoami", nil)); !strings.Contains(text, noHooksNotice) {
+		t.Errorf("not told after the grace period: %s", text)
+	}
+	if text := errorText(call(t, client, "whoami", nil)); strings.Contains(text, "hooks") {
+		t.Errorf("told twice: %s", text)
 	}
 }
