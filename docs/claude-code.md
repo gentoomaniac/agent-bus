@@ -109,6 +109,14 @@ directory Claude Code starts in. A `settings.json` at the repository root (next 
 Claude Code settings file and is ignored: the hooks never fire and nothing says so
 ([troubleshooting](troubleshooting.md#hooks-never-fire)). Use `settings.local.json` to keep them out of git.
 
+To give every project the hooks at once, put them in your user settings, `~/.claude/settings.json`. A
+session without the bus is unaffected: with no adapter in the session, `agent-bus pending` and
+`agent-bus event` find no socket and exit 0 without output, and `agent-bus pending --wait`, which runs
+in the background, gives up looking for one after 2 minutes and exits 0 silently. A project must then
+not carry its own copy of the hooks, or each hook runs twice. If a session has the bus but no hooks,
+the monitor and the extension warn "no hooks: mail waits until the agent looks", and the agent is told
+once.
+
 **Which to use.** The delivery hooks are what you need for mail. The presence hooks
 ([section 3](#3-add-the-presence-hooks)) only feed the monitor.
 
