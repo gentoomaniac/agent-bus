@@ -29,7 +29,7 @@ export function contextLong(context: Context, now: number): string {
 
 // The warning for an agent whose adapter heard from no hook, as the web page says it.
 export const noHooksShort = "no hooks: mail waits until the agent looks";
-export const noHooksLong = noHooksShort + '. Add the hooks (docs/troubleshooting.md, "Hooks never fire").';
+export const noHooksLong = noHooksShort + '. Run `agent-bus setup hooks` and restart the session (docs/troubleshooting.md, "Hooks never fire").';
 
 // "state · context · N workers · activity (since)" for an agent's row.
 export function describePresence(view: Presence | undefined, now: number): string {

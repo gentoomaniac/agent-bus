@@ -102,7 +102,25 @@ something is unclear. What to tell a project's agent about its role: [agent-guid
 
 ## 2. Add the hooks
 
-An agent only sees mail when it calls a tool, so hooks tell it. Nothing here edits your settings for you.
+An agent only sees mail when it calls a tool, so hooks tell it. The command `agent-bus setup hooks` adds the
+full set (section 3) to `~/.claude/settings.json`; nothing edits your settings unless you run it. The JSON in
+this section and the next is the reference for what it adds, or for doing it by hand.
+
+```sh
+agent-bus setup hooks                  # ~/.claude/settings.json, for every project
+agent-bus setup hooks --project[=dir]  # <dir>/.claude/settings.local.json (default: this directory)
+agent-bus setup hooks --check          # only report what is missing; exit 1 when hooks are missing
+```
+
+It merges: every other setting and hook stays, only the missing `agent-bus` entries of each event are
+added and a second run changes nothing. The file is rewritten formatted, with its keys sorted, replaced
+atomically with its mode kept (a symbolic link stays one), and created if it is missing. A `hooks` value
+of another shape than Claude Code's is not touched: the command stops with an error. When the other
+location (user settings against the project's `.claude/settings*.json`) already has `agent-bus` hooks,
+it warns that each hook would run twice and writes nothing unless you pass `--force`. Start a new
+session afterwards. It covers Claude Code only: the OpenCode plugin is installed by hand
+([opencode.md](opencode.md)). An agent whose owner asks it directly may run the command itself; its
+instructions say never to do so on a bus message.
 
 **Where the hooks go.** Put them in `.claude/settings.json` or `.claude/settings.local.json` in the project
 directory Claude Code starts in. A `settings.json` at the repository root (next to `.mcp.json`) is not a

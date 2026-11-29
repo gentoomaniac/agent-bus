@@ -72,6 +72,7 @@ type CLI struct {
 	MCP      MCPCmd      `cmd:"" name:"mcp" help:"Serve the adapter as an MCP server on stdin and stdout."`
 	Pending  PendingCmd  `cmd:"" help:"For a harness hook: report this session's new mail. Asks the session's MCP server, no identity needed."`
 	Event    EventCmd    `cmd:"" help:"For a harness hook: tell the session's MCP server what the harness is doing (presence). Reads the hook's JSON on stdin, prints nothing, always succeeds."`
+	Setup    SetupCmd    `cmd:"" help:"Configure the harness of this session. Only Claude Code for now."`
 }
 
 type MessageFlags struct {
@@ -308,7 +309,7 @@ func main() {
 
 	kongCtx.BindTo(ctx, (*context.Context)(nil))
 	kongCtx.Bind(&cli)
-	if kongCtx.Command() != "pending" && kongCtx.Command() != "event" && kongCtx.Command() != "enroll" {
+	if !opensNoIdentity[kongCtx.Command()] {
 		session, closeSession, err := cli.open(kongCtx.Command() == "mcp")
 		kongCtx.FatalIfErrorf(err)
 		defer closeSession()
@@ -428,3 +429,6 @@ func (cli *CLI) open(longRunning bool) (session *adapter.Adapter, closeSession f
 	}
 	return session, func() { session.Close(); transport.Close() }, nil
 }
+
+// opensNoIdentity are the commands that run without the agent's identity.
+var opensNoIdentity = map[string]bool{"pending": true, "event": true, "enroll": true, "setup hooks": true}

@@ -1401,7 +1401,7 @@ function agentLine(agentId, view) {
 // The context size, "N workers" and what the agent is doing, with how long.
 // An agent whose adapter heard from no hook gets the warning on its own line.
 const noHooksShort = "no hooks: mail waits until the agent looks";
-const noHooksLong = noHooksShort + ". Add the hooks (docs/troubleshooting.md, \"Hooks never fire\").";
+const noHooksLong = noHooksShort + ". Run `agent-bus setup hooks` and restart the session (docs/troubleshooting.md, \"Hooks never fire\").";
 
 function agentSummary(view) {
   const parts = [];

@@ -429,10 +429,10 @@ after a compaction the size is gone until the next reply. It also publishes the 
 and commit, for example `0.3.3 (81c25a6)`; the monitor shows it as "Version", and an adapter older
 than the field shows no line. When no hook of the session has reached the adapter 2 minutes after
 it started, the record says so and the agent's row shows "no hooks: mail waits until the agent
-looks" as a warning, with a pointer to [Hooks never fire](troubleshooting.md#hooks-never-fire) in its
-detail panel. It publishes on change, at most every 3 seconds, and every 30
-seconds as a heartbeat. The monitor shows an agent offline when its heartbeat
-is more than 90 seconds old. The events come from the harness's hooks, see
+looks" as a warning, with "run `agent-bus setup hooks` and restart the session" and a pointer to
+[Hooks never fire](troubleshooting.md#hooks-never-fire) in its detail panel. It publishes on change,
+at most every 3 seconds, and every 30 seconds as a heartbeat. The monitor shows an agent offline when
+its heartbeat is more than 90 seconds old. The events come from the harness's hooks, see
 [claude-code.md](claude-code.md#3-add-the-presence-hooks) and [opencode.md](opencode.md). Without
 hooks the record has only the heartbeat, `offline` and `unresponsive`: an agent without hooks shows
 as `idle` while alive, with the "no hooks" warning.
