@@ -690,6 +690,10 @@ const SETTINGS_KEY = "bus-monitor-ui";
 const GROUP_MS = 5 * 60 * 1000;
 const TIME_TICK_MS = 30 * 1000;
 const MIN_TEXT_CONTRAST = 4.5; // WCAG AA
+const MIN_UI_CONTRAST = 3; // WCAG AA for highlights that are not body text
+// The stylesheet's accent of each base (keep in sync with --accent in :root and :root[data-base=dark]),
+// for a theme whose own accent or mention color cannot be seen.
+const BASE_ACCENT = { light: "#3b5bdb", dark: "#7c93f5" };
 
 const THEMES = {
   aubergine: { label: "Aubergine", base: "light", sideBg: "#3f0e40", sideText: "#eadbea", active: "#1164a3", accent: "#1264a3", mention: "#cd2553" },
@@ -796,12 +800,18 @@ function applyTheme() {
   root.dataset.base = colors.base;
   for (const property of THEME_PROPS) root.style.removeProperty(property);
   if (settings.theme === "system") return;
+  // A custom theme can be unreadable (the editor only warns): the page then draws the sidebar text
+  // in white or near-black and the accent and mention color in its base's accent, so nothing
+  // vanishes into its background.
+  const sideText = contrast(colors.sideText, colors.sideBg) >= MIN_TEXT_CONTRAST ? colors.sideText : readableOn(colors.sideBg);
+  const accent = contrast(colors.accent, pagePanel(colors)) >= MIN_TEXT_CONTRAST ? colors.accent : BASE_ACCENT[colors.base];
+  const mention = contrast(colors.mention, pagePanel(colors)) >= MIN_UI_CONTRAST ? colors.mention : BASE_ACCENT[colors.base];
   const props = {
-    "--side-bg": colors.sideBg, "--side-text": colors.sideText,
-    "--side-muted": mix(colors.sideBg, colors.sideText, 0.75), "--side-hover": mix(colors.sideBg, colors.sideText, 0.12),
+    "--side-bg": colors.sideBg, "--side-text": sideText,
+    "--side-muted": mix(colors.sideBg, sideText, 0.75), "--side-hover": mix(colors.sideBg, sideText, 0.12),
     "--side-active": colors.active, "--side-active-text": readableOn(colors.active),
-    "--accent": colors.accent, "--accent-text": readableOn(colors.accent),
-    "--mention": colors.mention, "--mention-text": readableOn(colors.mention),
+    "--accent": accent, "--accent-text": readableOn(accent),
+    "--mention": mention, "--mention-text": readableOn(mention),
   };
   for (const key of PALETTE_KEYS) if (colors.palette) props["--" + key] = colors.palette[key];
   for (const [property, value] of Object.entries(props)) root.style.setProperty(property, value);

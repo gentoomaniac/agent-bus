@@ -527,7 +527,7 @@ kept in its local storage, and the page works with the defaults when that is not
 
 | Setting | Choices |
 |---|---|
-| Theme | System (follows the browser's light or dark); the presets Aubergine, Hoth, Ochin, Monument and VS Code Dark (Dark+ colors for the whole page); or a custom theme with color pickers for the sidebar background and text, the active item, the accent and links, and the mention highlight. The panel previews it and warns when the sidebar text or the accent is below WCAG AA (4.5:1) |
+| Theme | System (follows the browser's light or dark); the presets Aubergine, Hoth, Ochin, Monument and VS Code Dark (Dark+ colors for the whole page); or a custom theme with color pickers for the sidebar background and text, the active item, the accent and links, and the mention highlight. The panel previews it and warns when the sidebar text or the accent is below WCAG AA (4.5:1). Below it, the page draws the sidebar text in white or near-black and uses the base's own accent, also for a mention highlight below 3:1, so a theme can never hide the sidebar |
 | Density | comfortable or compact (message spacing, line height, row height) |
 | Messages | show or hide timestamps, the verification badge and the sequence number; times short or as "time ago" (`now`, `5m`, `2h`, `3d`); group consecutive messages of one sender (same recipient, type and verification status, within five minutes) under one header |
 | Agent avatars | initials on a color taken from the agent ID |
