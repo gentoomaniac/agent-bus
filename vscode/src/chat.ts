@@ -345,10 +345,13 @@ export class ChatPanels implements vscode.Disposable {
   html, body { height: 100%; margin: 0; }
   body { --avatar: 28px; display: flex; flex-direction: column; font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); }
   .muted, #description { color: var(--vscode-descriptionForeground); }
-  header { display: flex; align-items: baseline; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--vscode-panel-border); }
-  h1 { font-size: 1.1em; margin: 0; white-space: nowrap; }
-  header .link { color: var(--vscode-textLink-foreground); background: transparent; padding: 0 4px; font-size: 0.9em; }
-  header .link[aria-pressed="true"] { color: var(--vscode-foreground); border-bottom: 1px solid var(--vscode-focusBorder); }
+  header { display: flex; align-items: center; gap: 4px; padding: 6px 12px; border-bottom: 1px solid var(--vscode-panel-border); }
+  #titles { flex: 1; min-width: 0; }
+  h1 { font-size: 1.1em; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  header .link { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border-radius: 4px; color: var(--vscode-descriptionForeground); background: transparent; }
+  header .link:hover:not(:disabled) { color: var(--vscode-foreground); background: var(--vscode-toolbar-hoverBackground); }
+  header .link[aria-pressed="true"] { color: var(--vscode-foreground); background: var(--vscode-toolbar-activeBackground, var(--vscode-toolbar-hoverBackground)); border: 1px solid var(--vscode-contrastActiveBorder, transparent); }
+  header svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
   .reply-to { display: block; max-width: 100%; margin: 1px 0 3px; padding: 0 0 0 6px; border-left: 2px solid var(--vscode-widget-border, var(--vscode-panel-border)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: 0.85em; font-family: var(--vscode-font-family); color: var(--vscode-descriptionForeground); background: transparent; }
   .reply-to .where { opacity: 0.8; }
   button.reply-to:hover:not(:disabled) { background: transparent; color: var(--vscode-textLink-foreground); }
@@ -365,7 +368,8 @@ export class ChatPanels implements vscode.Disposable {
   .depth-3 { margin-left: 36px; }
   .depth-4 { margin-left: 48px; }
   .has-new { border-left: 3px solid var(--vscode-focusBorder); }
-  #description { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #description { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.85em; }
+  #description:empty { display: none; }
   #content { flex: 1; display: flex; min-height: 0; }
   #messages, #results { flex: 1; min-width: 0; overflow-y: auto; padding: 4px 0; }
   #members { flex: none; width: 13em; overflow-y: auto; padding: 4px 0; }
@@ -489,7 +493,13 @@ export class ChatPanels implements vscode.Disposable {
 </style>
 </head>
 <body>
-<header><h1 id="heading"></h1><div id="description"></div><button id="searchToggle" class="link" type="button" title="Search messages (Ctrl+F)" aria-pressed="false">Search</button><button id="bell" class="link" type="button" aria-pressed="false"></button><button id="threads" class="link" type="button" title="Show replies under their parent" aria-pressed="false">Threads</button><button id="membersToggle" class="link" type="button" title="Show the agents that read this channel" aria-pressed="true" hidden>Members</button></header>
+<header>
+<div id="titles"><h1 id="heading"></h1><div id="description"></div></div>
+<button id="searchToggle" class="link" type="button" title="Search messages (Ctrl+F)" aria-label="Search messages" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.5"/><path d="M10 10l4.5 4.5"/></svg></button>
+<button id="bell" class="link" type="button" aria-pressed="false"></button>
+<button id="threads" class="link" type="button" title="Show replies under their parent" aria-label="Threads" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3L2 7l4 4M2 7h8a4 4 0 0 1 4 4v2"/></svg></button>
+<button id="membersToggle" class="link" type="button" title="Show the agents that read this channel" aria-label="Members" aria-pressed="true" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6" cy="5" r="2.5"/><path d="M1.5 14c0-2.8 2-4.5 4.5-4.5s4.5 1.7 4.5 4.5M11 3a2.5 2.5 0 0 1 0 4.8M12.5 9.7c1.6.5 2.5 2 2.5 4.3"/></svg></button>
+</header>
 <div id="searchbar" role="search" hidden>
   <div id="searchField"><input id="searchInput" type="text" placeholder="Search: words, &quot;phrases&quot;, from: type: targets: after: before:" aria-label="Search messages" autocomplete="off" spellcheck="false"></div>
   <button id="scope" class="pill" type="button" title="Search all channels, not only this one" aria-pressed="false">All channels</button>

@@ -6,6 +6,7 @@ import { Chip, chipTerm, snippetParts, withChip } from "../search";
 import type { ChatState, FromWebview, ParentView, PresenceMark, SearchHitView, ToWebview } from "../protocol";
 import { avatarColor, initialsOf } from "../avatar";
 import { presenceClass } from "../presence";
+import { conversationSubtitle } from "../statusText";
 import { ambiguousNames, byOwner, displayName, groupBy, ownerOf, shortName } from "../names";
 import { dayKey, dayLabel, shortTime } from "../time";
 import { isSeen } from "../viewport";
@@ -106,6 +107,7 @@ function renderDot(from: string): HTMLElement {
 
 // A presence event changes the dots only: no new drawing, so nothing moves.
 function paintDots(): void {
+  showSubtitle();
   for (const dot of list.querySelectorAll<HTMLElement>(".dot")) paintDot(dot, dot.dataset.from ?? "");
   renderMembers();
 }
@@ -610,6 +612,14 @@ function completeMention(): void {
   });
 }
 
+// The line under the name: the partner's state in a direct message, else the description and member count.
+function showSubtitle(): void {
+  if (!state) return;
+  const partner = isDirect() ? presence.get(state.defaultTarget) : undefined;
+  const partnerState = isDirect() ? (partner ? partner.state.replace(/_/g, " ") + (partner.since ? " since " + shortTime(partner.since, new Date()) : "") : "offline") : undefined;
+  document.getElementById("description")!.textContent = conversationSubtitle(state.description, state.members.length, partnerState);
+}
+
 function showState(next: ChatState): void {
   const first = state === undefined || state.title !== next.title;
   state = next;
@@ -621,7 +631,6 @@ function showState(next: ChatState): void {
   hostDividerAfter = next.dividerAfter;
   document.body.dataset.avatars = next.avatars ? "on" : "off";
   document.getElementById("heading")!.textContent = next.title;
-  document.getElementById("description")!.textContent = next.description;
   threadsToggle.setAttribute("aria-pressed", String(next.threaded));
   showSubscribed(next.subscribed);
   composer.hidden = !next.canSend;
@@ -630,6 +639,7 @@ function showState(next: ChatState): void {
   if (first || isDirect()) targets = [next.defaultTarget];
   renderTargets();
   renderMembers();
+  showSubtitle();
   messages.length = 0;
   const grew = olderAskedAt !== undefined && next.messages.length > olderAskedAt;
   olderAskedAt = undefined;

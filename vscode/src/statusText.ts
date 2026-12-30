@@ -20,6 +20,14 @@ export function composerNote(status: Pick<Status, "agent" | "can_send" | "note">
   return "Sending as " + status.agent;
 }
 
+// The muted line under a conversation's name: a direct message says how its partner is; any other
+// channel its description and how many agents read it.
+export function conversationSubtitle(description: string, memberCount: number, partnerState: string | undefined): string {
+  if (partnerState !== undefined) return partnerState;
+  const members = memberCount === 1 ? "1 member" : memberCount > 1 ? `${memberCount} members` : "";
+  return [description, members].filter(Boolean).join(" · ");
+}
+
 // "2 pending enrollments", empty for none. The monitor never approves: that is done in the terminal.
 export function describePending(status: Pick<Status, "pending_enrollments"> | undefined): string {
   const count = status?.pending_enrollments ?? 0;

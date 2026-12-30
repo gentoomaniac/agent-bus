@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { composerNote, describeConnection, describePending, describeVersions, statusBarText } from "../statusText";
+import { composerNote, conversationSubtitle, describeConnection, describePending, describeVersions, statusBarText } from "../statusText";
 
 test("describeConnection tells a closed event stream from a bus that is down", () => {
   assert.deepEqual(describeConnection(true, { bus: "live" }), { ok: true, text: "live" });
@@ -39,4 +39,13 @@ test("describeVersions names the extension and the monitor it talks to", () => {
   assert.equal(describeVersions("0.1.0", { version: "0.3.3 (81c25a6)" }), "extension 0.1.0 · bus-monitor 0.3.3 (81c25a6)");
   assert.equal(describeVersions("0.1.0", {}), "extension 0.1.0");
   assert.equal(describeVersions("0.1.0", undefined), "extension 0.1.0");
+});
+
+test("conversationSubtitle gives a partner's state, or the description and the members", () => {
+  assert.equal(conversationSubtitle("", 0, "working since 14:05"), "working since 14:05");
+  assert.equal(conversationSubtitle("Operations", 3, undefined), "Operations · 3 members");
+  assert.equal(conversationSubtitle("", 2, undefined), "2 members");
+  assert.equal(conversationSubtitle("", 1, undefined), "1 member");
+  assert.equal(conversationSubtitle("Operations", 0, undefined), "Operations");
+  assert.equal(conversationSubtitle("", 0, undefined), "");
 });
