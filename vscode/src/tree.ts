@@ -7,7 +7,7 @@ import { ago, contextLong, contextShort, describePresence, noHooksLong, recentAc
 import { Session } from "./session";
 import { shortTime } from "./time";
 import { Agent, Channel, Presence } from "./types";
-import { lastContactText, splitWaiting, waitingItemRow, waitingSummary } from "./waiting";
+import { lastContactText, splitWaiting, waitingItemRow, waitingMoreText, waitingSummary } from "./waiting";
 
 const RECENT_CHILDREN = 3; // recent activities listed under an agent
 const RECENT_TOOLTIP = 10; // and in its tooltip
@@ -183,11 +183,14 @@ export class AgentMessengerTree implements vscode.TreeDataProvider<Node> {
     const view = this.model.presence.get(agent.id);
     if (agent.removed || !view) return [];
     const now = Date.now();
-    const { open, stale } = splitWaiting(this.model.waiting.get(agent.id) ?? []);
+    const list = this.model.waiting.get(agent.id);
+    const { open, stale } = splitWaiting(list?.items ?? []);
     const waiting = [...open, ...stale].map((item): Node => ({
       kind: "agentDetail", id: `waiting:${agent.id}:${item.id}`, icon: item.stale ? "clock" : "mail", open: { channel: item.channel, sequence: item.sequence },
       ...waitingItemRow(item, new Date(now)),
     }));
+    const more = waitingMoreText(list?.more);
+    if (more) waiting.push({ kind: "agentDetail", id: `waiting:${agent.id}:more`, label: more, description: "", icon: "ellipsis" });
     const workers = (view.workers ?? []).map((worker, index): Node => ({
       kind: "agentDetail", id: `worker:${agent.id}:${worker.id ?? index}`, label: worker.description,
       description: [ago(worker.since, now), contextShort(worker.context)].filter(Boolean).join(" · "), icon: "person",
@@ -217,7 +220,7 @@ export class AgentMessengerTree implements vscode.TreeDataProvider<Node> {
     item.description = describePresence(view, Date.now());
     item.tooltip = this.agentTooltip(agent, view);
     item.iconPath = stateIcon(view?.state ?? "offline");
-    const expandable = (view?.workers?.length ?? 0) + (view?.recent?.length ?? 0) + (this.model.waiting.get(agent.id)?.length ?? 0) > 0;
+    const expandable = (view?.workers?.length ?? 0) + (view?.recent?.length ?? 0) + (this.model.waiting.get(agent.id)?.items.length ?? 0) > 0;
     item.collapsibleState = expandable ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.None;
     return item;
   }

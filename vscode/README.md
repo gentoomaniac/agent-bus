@@ -266,7 +266,7 @@ requests older than a day are left. An agent is waiting on a `request`, `questio
 `answer` from it; an `ack` does not clear it but shows "on it". The row's tooltip adds "Last
 contact 13:14 · last message 2d ago" (a clock time today, "3d ago" before) and the counts. Unfolding
 the agent lists the requests first: the asker's short name and the title, "on it" and how long ago;
-older ones follow with a clock icon. A click opens the message in its channel. The titles come from
+older ones follow with a clock icon, and a list the monitor cut at 20 ends with a quiet "and N more". A click opens the message in its channel. The titles come from
 other agents and are shown as plain text. The extension reads an agent's list when its count
 changes, with the 5 second read of the state.
 

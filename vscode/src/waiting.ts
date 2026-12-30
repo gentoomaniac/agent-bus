@@ -45,6 +45,12 @@ export function waitingItemRow(item: WaitingItem, now: Date): { label: string; d
   return { label: `${shortName(item.from)}: ${item.title || item.type}`, description: [item.acked ? "on it" : "", age].filter(Boolean).join(" · ") };
 }
 
+// The quiet line under a list the monitor cut at 20 items; empty when nothing was cut. Worded as
+// the web page words it.
+export function waitingMoreText(more: number | undefined): string {
+  return more ? `and ${more} more` : "";
+}
+
 // The open items and those older than a day, each as the monitor lists them.
 export function splitWaiting(items: WaitingItem[]): { open: WaitingItem[]; stale: WaitingItem[] } {
   return { open: items.filter((item) => !item.stale), stale: items.filter((item) => item.stale) };

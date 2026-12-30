@@ -1,7 +1,7 @@
 import { Api } from "./api";
 import { insertMessage, isTargeted } from "./messages";
 import { SseEvent } from "./sse";
-import { Agent, Channel, Message, Presence, Status, WaitingItem } from "./types";
+import { Agent, Channel, Message, Presence, Status, WaitingList } from "./types";
 
 // Where the last-read sequence of each channel is kept between sessions.
 export interface ReadStore {
@@ -20,7 +20,7 @@ export class Model {
   channels: Channel[] = [];
   agents: Agent[] = [];
   presence = new Map<string, Presence>();
-  waiting = new Map<string, WaitingItem[]>(); // what each agent that waits on something has not answered
+  waiting = new Map<string, WaitingList>(); // what each agent that waits on something has not answered
   live = false; // the event stream is open
   private seen = false; // the first refresh succeeded
   private snapshot = ""; // what the last read of the state returned, as JSON
@@ -144,7 +144,7 @@ export class Model {
       const counts = JSON.stringify(view.waiting);
       if (this.waitingCounts.get(view.agent) === counts) return;
       try {
-        this.waiting.set(view.agent, (await this.api.waiting(view.agent)).items);
+        this.waiting.set(view.agent, await this.api.waiting(view.agent));
         this.waitingCounts.set(view.agent, counts);
       } catch {
         this.snapshot = "";

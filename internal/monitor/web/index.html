@@ -676,7 +676,7 @@ const state = {
   ambiguous: new Set(),           // short names that belong to more than one known agent
   showAllConversations: false,    // agent conversations: also those not active within a day
   presence: new Map(),            // agent ID -> presence view
-  waiting: new Map(),             // agent ID -> what it has not answered (/api/v1/waiting), read for the agent whose panel is open
+  waiting: new Map(),             // agent ID -> {items, more}: what it has not answered (/api/v1/waiting), read for the agent whose panel is open
   detailAgent: null,              // agent ID whose recent activity is shown
   selected: null,                 // channel ID
   messages: new Map(),            // channel ID -> messages ordered by sequence, once loaded: a tail, older pages load on demand
@@ -1739,13 +1739,15 @@ function lastContactTitle(contact) {
 // The "Waiting on" part of an agent's panel: the open requests, then those older than a day. A
 // title is a peer's text, so it only ever goes in as text.
 function waitingList(view) {
-  const items = view.waiting && state.waiting.get(view.agent);
-  if (!items || !items.length) return [];
+  const list = view.waiting && state.waiting.get(view.agent);
+  if (!list || !list.items.length) return [];
+  const items = list.items;
   const row = (item) => el("button", { class: "waiting-item", type: "button", title: item.title || item.type, onclick: () => openWaiting(item) },
     el("span", { class: "muted" }, shortName(item.from)), el("span", { class: "title" }, item.title || item.type),
     ...(item.acked ? [el("span", { class: "muted" }, "on it")] : []), el("span", { class: "muted" }, shortTime(item.time, Date.now(), true)));
   const open = items.filter((item) => !item.stale), stale = items.filter((item) => item.stale);
-  return [el("h2", {}, "Waiting on"), ...open.map(row), ...(stale.length ? [el("div", { class: "entry muted" }, "Older than a day"), ...stale.map(row)] : [])];
+  return [el("h2", {}, "Waiting on"), ...open.map(row), ...(stale.length ? [el("div", { class: "entry muted" }, "Older than a day"), ...stale.map(row)] : []),
+    ...(list.more ? [el("div", { class: "entry muted" }, "and " + list.more + " more")] : [])];
 }
 
 function openWaiting(item) {
@@ -1762,7 +1764,7 @@ async function loadWaiting() {
     return;
   }
   try {
-    state.waiting.set(agent, (await api("/api/v1/waiting?agent=" + encodeURIComponent(agent))).items);
+    state.waiting.set(agent, await api("/api/v1/waiting?agent=" + encodeURIComponent(agent)));
   } catch (error) {
     return; // the next refresh tries again
   }

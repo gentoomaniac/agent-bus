@@ -450,7 +450,7 @@ what the agent has fetched or read, so it also covers mail that arrived after th
 offline; an agent that read a request with `mark_read` but never answered still waits.
 
 The agent's panel has a "Waiting on" list: who asked, the title, how long ago and "on it", the
-stale ones under "Older than a day". A click opens the message in its channel. Above it, "Last
+stale ones under "Older than a day"; when the monitor cut the list at 20, a quiet "and N more" ends it. A click opens the message in its channel. Above it, "Last
 contact" says when the agent was last heard from: "14:32" today, "3d ago" otherwise, with the time
 of its last message when that is older than its last heartbeat ("Last contact 13:14 · last message
 2d ago"). The extension shows the same in an agent's row ("2 waiting" after its state), its

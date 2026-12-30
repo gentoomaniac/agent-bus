@@ -4,7 +4,7 @@ import { Api } from "../api";
 import { describePresence } from "../presence";
 import { Model } from "../model";
 import { Presence, WaitingItem } from "../types";
-import { contactAt, lastContactText, splitWaiting, waitingBadgeText, waitingItemRow, waitingSummary } from "../waiting";
+import { contactAt, lastContactText, splitWaiting, waitingBadgeText, waitingItemRow, waitingMoreText, waitingSummary } from "../waiting";
 
 const now = new Date(2026, 11, 30, 18, 0); // local time, as the functions read it
 const hoursAgo = (hours: number) => new Date(now.getTime() - hours * 3_600_000).toISOString();
@@ -44,6 +44,12 @@ test("an item row is the asker's short name and the title, or the type without o
   assert.deepEqual(waitingItemRow(item({ acked: true }), now), { label: "dk2: request", description: "on it · 3h" });
 });
 
+test("a list the monitor cut says how many more there are, and says nothing otherwise", () => {
+  assert.equal(waitingMoreText(3), "and 3 more");
+  assert.equal(waitingMoreText(0), "");
+  assert.equal(waitingMoreText(undefined), "");
+});
+
 test("the items split into the open ones and the stale ones, in order", () => {
   const items = [item({ id: "a" }), item({ id: "b", stale: true }), item({ id: "c" })];
   const { open, stale } = splitWaiting(items);
@@ -69,7 +75,7 @@ class FakeApi {
   waiting = async (agent: string) => {
     this.reads.push(agent);
     if (this.failing) throw new Error("down");
-    return { agent, items: [item({ title: "Review" })] };
+    return { agent, items: [item({ title: "Review" })], more: 4 };
   };
 }
 
@@ -81,7 +87,8 @@ function waitingModel() {
 test("the model reads the list of an agent that waits, once for each count", async () => {
   const { api, model } = waitingModel();
   await model.refreshState();
-  assert.deepEqual(model.waiting.get("w@x")?.map((i) => i.title), ["Review"]);
+  assert.deepEqual(model.waiting.get("w@x")?.items.map((i) => i.title), ["Review"]);
+  assert.equal(model.waiting.get("w@x")?.more, 4, "the model keeps how many the monitor cut");
   assert.equal(model.waiting.has("q@x"), false);
 
   api.views[1] = { agent: "q@x", state: "idle", waiting: { stale: 1, count: 0 } }; // another change: only the new count reads
