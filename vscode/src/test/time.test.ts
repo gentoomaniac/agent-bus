@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { shortTime } from "../time";
+import { dayKey, dayLabel, shortTime } from "../time";
 
 // Local times, so the test holds in any time zone.
 const local = (year: number, month: number, day: number, hour = 12, minute = 0) => new Date(year, month - 1, day, hour, minute);
@@ -30,4 +30,18 @@ test("relative shortTime counts minutes, hours and days, and is now below a minu
 
 test("shortTime of a time that is not a date is empty", () => {
   assert.equal(shortTime("soon", now), "");
+});
+
+test("dayLabel says Today, Yesterday, then the date with the year only for another year", () => {
+  assert.equal(dayLabel(local(2026, 11, 25, 0, 1).toISOString(), now), "Today");
+  assert.equal(dayLabel(local(2026, 11, 24, 23, 59).toISOString(), now), "Yesterday");
+  assert.equal(dayLabel(local(2026, 11, 23).toISOString(), now), "23 Nov");
+  assert.equal(dayLabel(local(2026, 6, 9).toISOString(), now), "9 Jun");
+  assert.equal(dayLabel(local(2025, 2, 28).toISOString(), now), "28 Feb 2025");
+  assert.equal(dayLabel("not a time", now), "");
+});
+
+test("dayKey is equal within a local day and differs between days", () => {
+  assert.equal(dayKey(local(2026, 11, 25, 0, 1).toISOString()), dayKey(local(2026, 11, 25, 23, 59).toISOString()));
+  assert.notEqual(dayKey(local(2026, 11, 25, 23, 59).toISOString()), dayKey(local(2026, 11, 26, 0, 1).toISOString()));
 });

@@ -25,3 +25,18 @@ export function shortTime(time: string, now: Date, relative = false): string {
   const day = `${date.getDate()} ${MONTHS[date.getMonth()]}`;
   return date.getFullYear() === now.getFullYear() ? day : `${day} ${date.getFullYear()}`;
 }
+
+// The day a time falls on, in local time: a date line goes where it changes.
+export const dayKey = (time: string): string => new Date(time).toDateString();
+
+// The date line between the days of a conversation, as the web page words it: "Today", "Yesterday",
+// "9 Jun", "28 Feb 2025". Empty for a time that is no date.
+export function dayLabel(time: string, now: Date): string {
+  const date = new Date(time);
+  if (Number.isNaN(date.getTime())) return "";
+  const daysAgo = Math.round((startOfDay(now) - startOfDay(date)) / DAY_MS);
+  if (daysAgo === 0) return "Today";
+  if (daysAgo === 1) return "Yesterday";
+  const day = `${date.getDate()} ${MONTHS[date.getMonth()]}`;
+  return date.getFullYear() === now.getFullYear() ? day : `${day} ${date.getFullYear()}`;
+}

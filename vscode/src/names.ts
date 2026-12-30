@@ -11,6 +11,18 @@ export function shortName(id: string): string {
   return split(id).name;
 }
 
+// The short names that belong to more than one of the agents ("dk2@stealth" and "dk2@gentoobox").
+export function ambiguousNames(agentIds: Iterable<string>): Set<string> {
+  const idsByName = new Map<string, Set<string>>();
+  for (const id of agentIds) idsByName.set(shortName(id), (idsByName.get(shortName(id)) ?? new Set()).add(id));
+  return new Set([...idsByName].filter(([, ids]) => ids.size > 1).map(([name]) => name));
+}
+
+// An agent's short name, with " · owner" only where the name alone does not say which agent.
+export function displayName(id: string, ambiguous: ReadonlySet<string>): string {
+  return ambiguous.has(shortName(id)) ? `${shortName(id)} · ${ownerOf(id)}` : shortName(id);
+}
+
 export function ownerOf(id: string): string {
   return split(id).owner;
 }

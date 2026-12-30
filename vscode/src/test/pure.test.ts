@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { ago, contextLong, contextShort, describePresence, noHooksShort, presenceClass, wakeDetail, wakeWarning, recentActivity, shortTokens } from "../presence";
 import { matchTargets, mentionBefore, mentionText, resolveTarget } from "../completion";
 import { categorize, channelNameProblem, describeChannel, destinationOf, dmChannelId, groupName, invitableAgents } from "../channels";
-import { byOwner, dmAgents, groupBy, ownerOf, shortName } from "../names";
+import { ambiguousNames, byOwner, displayName, dmAgents, groupBy, ownerOf, shortName } from "../names";
 import { parseFromWebview, parsePresenceMarks } from "../protocol";
 import { nextBackoff } from "../events";
 import { continuesGroup, insertMessage, isTargeted, olderButtonText } from "../messages";
@@ -113,6 +113,15 @@ test("a DM lists its agents in owner order", () => {
   assert.deepEqual(dmAgents(dm("zz@alice", "aa@bob")), ["zz@alice", "aa@bob"]);
   const dmWithoutAgents = channel({ id: "dm:a@x:b@y", kind: "dm", name: "b@y + a@x" });
   assert.deepEqual(dmAgents(dmWithoutAgents), ["a@x", "b@y"]);
+});
+
+test("ambiguousNames lists the short names of more than one agent, and displayName adds the owner only for those", () => {
+  const ids = ["dk2@stealth", "dk2@gentoobox", "dk2@gentoobox", "ops@gentoobox", "plain"];
+  const ambiguous = ambiguousNames(ids);
+  assert.deepEqual([...ambiguous], ["dk2"]); // the same ID twice is one agent
+  assert.equal(displayName("dk2@stealth", ambiguous), "dk2 · stealth");
+  assert.equal(displayName("ops@gentoobox", ambiguous), "ops");
+  assert.equal(displayName("plain", ambiguous), "plain");
 });
 
 test("continuesGroup joins as the web page does", () => {
