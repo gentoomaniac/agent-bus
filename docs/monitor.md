@@ -485,17 +485,38 @@ and keeps the session token, which it sends as a `Bearer` header.
 - With a password set, the header shows "logged in" and a "Log out" button.
 - Texts that do not fit end in an ellipsis; hover for the full text.
 
-**On a phone** (a window up to 700 px wide) the page shows one pane at a time and nothing scrolls
-sideways. Above 700 px nothing changes.
+**On a phone** (a window up to 700 px wide) the page works like a chat app, with two screens, and
+nothing scrolls sideways. Above 700 px nothing changes. It is tuned for 360 to 430 px.
 
-- The channel list is a drawer that the header's "Channels" button opens; picking a channel or an
-  agent, tapping outside it or Esc closes it.
-- The members panel and an agent's details are full-screen overlays with a "Back" button (Esc closes
-  the one in front).
-- The resize handles are gone, the settings and raw message dialogs fill the screen, and buttons and
-  rows are at least 40 px high.
-- The page is as tall as the visible screen (`100dvh`), so the composer stays above the keyboard.
-- Without hover, a tap on a message shows its `{ }` button, and names and types wrap instead of
+- **Home:** the list of conversations at full width, with the sections of the desktop sidebar
+  (Favourites, Channels, Direct messages, Agent conversations, Agents). Under the title it says
+  whether the page is live, and warns about pending enrollments or an unreadable directory; the
+  gear opens the settings, which on a phone also hold the logged-in and sending-as line, the
+  version and "Log out". Stars and bells show only where they are on; set them on a larger screen
+  or from the members panel (the bell).
+- **A conversation** opens as its own screen, and the back arrow, the system's back gesture or the
+  browser's back button return to the list (nothing is marked as read while no conversation is
+  open). The header has the back arrow, the conversation in a rounded pill (the `#` or the state
+  dot, the name in bold, and "3 members · description" or, for a direct message, the other
+  agent's state) and one or two icons: the magnifier folds the search and the type chips and the
+  "Threads" toggle in and out, and the people icon opens the members panel (the "i" icon opens the
+  other agent's details in a direct message). The members panel and an agent's details are
+  full-screen overlays with a back arrow.
+- **Messages** have a 40 px tile with the sender's initials, the sender in bold with the clock
+  time, a quiet type tag and a small check for "verified" (other statuses keep their coloured
+  badge), and the text below. Consecutive messages of one sender with the same recipient and type
+  within five minutes share a header, and a date line (`Today`, `Yesterday`, `9 Jun`,
+  `28 Feb 2025`) sits on a hairline where the day changes (in the flat list, not the thread view).
+  The destination and the sequence number are left out, names are the short names (with the owner
+  where the name alone is ambiguous). Without hover, a tap on a message shows its `{ }` button.
+  Avatars and grouping are always on, whatever the settings say.
+- **The composer** is fixed at the bottom: a rounded field with "+" on the left and send on the
+  right. "+" opens the type, the title and the targets above the field. A conversation the monitor
+  cannot write to shows the read-only note in its place. It stays above the keyboard (`100dvh`
+  and the visual viewport) and keeps clear of the notch and the home indicator
+  (`env(safe-area-inset-*)`).
+- Tap targets are at least 44 px, fonts are 16 px (so iOS does not zoom in), the resize handles are
+  gone, and the settings and raw message dialogs fill the screen. Names and types wrap instead of
   ending in an ellipsis.
 
 ### Messages

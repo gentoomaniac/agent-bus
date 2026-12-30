@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Agent Bus monitor</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -156,7 +156,7 @@
   #sidebar .empty { padding: 4px 16px; }
   header { padding: 10px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
   header .title { font-weight: 600; font-size: var(--font-l); }
-  header .left > div { min-width: 0; }
+  header .left > div, .channel-names { min-width: 0; }
   header .left .title, header .left .muted { display: inline-block; max-width: 100%; vertical-align: bottom; }
   #live { font-size: var(--font-s); color: var(--muted); }
   #live.on { color: var(--ok); }
@@ -267,15 +267,17 @@
   button:disabled, select:disabled, input:disabled, textarea:disabled { opacity: .55; cursor: not-allowed; }
   /* At rest the composer is the title and the message. Focus inside it, or something in it, opens the rest;
      the note stays for what the writer must see: an error, "Sent.", and why it cannot send or whom it sends to. */
-  #composer:not(:focus-within, .filled) :is(select[name=type], #targets, #send-row button) { display: none; }
-  #composer:not(:focus-within, .filled, .notice) #send-row { display: none; }
+  @media (min-width: 701px) {
+    #composer:not(:focus-within, .filled) :is(select[name=type], #targets, #send-row button) { display: none; }
+    #composer:not(:focus-within, .filled, .notice) #send-row { display: none; }
+  }
   #send-note { font-size: var(--font-s); color: var(--muted); }
   #send-note.error { color: var(--bad); }
   [hidden] { display: none !important; }
   #login-screen { position: fixed; inset: 0; display: grid; place-items: center; background: var(--bg); z-index: 1; }
   #login-form { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 20px; width: min(320px, 90vw); }
   #login-note { font-size: var(--font-s); color: var(--bad); min-height: 1.4em; }
-  #banner { background: var(--warn-bg); color: var(--warn); padding: 4px 16px; font-size: var(--font-s); }
+  .banner { background: var(--warn-bg); color: var(--warn); padding: 4px 16px; font-size: var(--font-s); }
   header .right, header .left { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
   header .left { flex: 1; }
   #logout { padding: 1px 8px; font-size: var(--font-s); background: var(--bg); color: var(--text); border-color: var(--border); flex: none; white-space: nowrap; }
@@ -324,53 +326,121 @@
   #settings-note { font-size: var(--font-s); min-height: 1.4em; margin-top: 4px; }
   .settings-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 
-  /* Phones: one pane at a time. The channel list is a drawer and the members panel and an agent's
-     details are full-screen overlays, all opened from the header; the resize handles are gone. */
-  .phone-only, #scrim { display: none; }
+  /* The phone-only parts of the markup; the phone block below turns them on. */
+  .phone-only, .icon-button, .lead, .home-banner, .date-sep, .session, .toggle svg, #send-row svg { display: none; }
+  .options { display: contents; }
+
+  /* Phones, like a chat app: two screens. The home screen is the sidebar's list at full width; a
+     conversation opens as a screen of its own, with a back arrow, the conversation in a pill and
+     one or two icons. Search and the type filter fold behind the search icon, the status, the
+     version and the logout move to the home screen and the settings. The members panel and an
+     agent's details are full-screen overlays on top; the resize handles are gone. */
   @media (max-width: 700px) {
     .phone-only { display: inline-block; }
     .handle { display: none; }
-    #app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100dvh; }
-    main { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
-    #sidebar { position: fixed; z-index: 20; inset: 0 auto 0 0; width: min(320px, 86vw); visibility: hidden; transform: translateX(-100%);
-      padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left); transition: transform .2s, visibility 0s .2s; }
-    #sidebar:focus { outline: none; }
-    #app.drawer-open #sidebar { visibility: visible; transform: none; transition-delay: 0s; box-shadow: 0 0 24px rgb(0 0 0 / .4); }
-    #app.drawer-open #scrim { display: block; position: fixed; inset: 0; z-index: 19; background: rgb(0 0 0 / .5); }
-    /* No transform on the members panel: a transformed parent would turn the agent details inside it from fixed to local. */
+    :root[data-font=medium] { --font: 16px; --font-s: 13px; --font-xs: 12px; --font-l: 18px; }
+    :root, :root[data-density=compact] { --avatar: 40px; --time-indent: 0px; --message-pad: 6px; }
+    #app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: var(--app-height, 100dvh); }
+    #app[data-screen=home] main, #app[data-screen=chat] #sidebar { display: none; }
+    main { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+
+    /* Home screen */
+    #sidebar { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+    .side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-right: 8px; }
+    .side-title { flex: 1; min-width: 0; }
+    #sidebar h1 { font-size: calc(var(--font-l) + 4px); font-weight: 700; }
+    #home-status { display: block; margin: 0 16px; font-size: var(--font-s); }
+    .home-banner { display: block; margin: 8px 12px 0; padding: 6px 10px; border-radius: 8px; }
+    main .banner { display: none; }
+    li.item { min-height: 48px; }
+    /* The star and the bell show only where they are on: rows stay calm and the names keep their room. */
+    button.star:not(.on), button.bell:not(.on) { display: none; }
+    .session { display: block; }
+    #session-status { white-space: pre-line; color: var(--muted); font-size: var(--font-s); }
+
+    /* The members panel and an agent's details. No transform on the members panel: a transformed
+       parent would turn the agent details inside it from fixed to local. */
     #members-panel, #agent-detail:not(:empty) { position: fixed; z-index: 21; inset: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
     #members-panel { visibility: hidden; }
     #app.members-open #members-panel { visibility: visible; }
     #agent-detail:not(:empty) { z-index: 22; visibility: visible; overflow-y: auto; background: var(--panel); border-top: 0; }
-    #agent-detail > .phone-only { margin: 8px 12px 0; }
-    .panel-head { display: flex; align-items: center; gap: 8px; padding-left: 12px; }
-    .panel-head h2 { margin: 16px 0 6px; }
-    .panel-head .toggle { margin-top: 8px; }
-    /* Tap targets of 40px, and 16px inputs so iOS does not zoom in on focus. */
-    button:not(.tag, .raw-button, .reply-to), select, input:not([type=checkbox], [type=radio], [type=color]), li.item, li.member, .choices label, .swatch { min-height: 40px; }
+    #agent-detail > .icon-button { margin: 4px 8px 0; }
+    #agent-detail h2.cut { padding-right: 12px; }
+    .panel-head { display: flex; align-items: center; gap: 8px; padding: 4px 8px 0; }
+    .panel-head h2 { margin: 16px 0 6px; flex: 1; }
+    :is(.panel-head, #agent-detail) h2 { color: var(--text); font-size: var(--font-l); font-weight: 700; }
+    .reply-to { border-radius: 0; }
+
+    /* Tap targets of 44px, and 16px inputs so iOS does not zoom in on focus. */
+    button:not(.tag, .raw-button, .reply-to), select, input:not([type=checkbox], [type=radio], [type=color]), li.item, li.member, .choices label, .swatch { min-height: 44px; }
     select, input, textarea { font-size: max(16px, var(--font)); }
-    button.section, button.group-fold, button.add, button.star, button.bell { min-height: 40px; min-width: 40px; display: inline-flex; align-items: center; justify-content: center; }
+    button.section, button.group-fold, button.add, button.star, button.bell { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
     button.section, button.group-fold { justify-content: flex-start; }
-    .chip { flex: none; min-width: 40px; }
-    #type-filter { flex-wrap: nowrap; overflow-x: auto; }
     li.item > .label { flex: 1 1 auto; }
-    /* The sender, target and type buttons in a message keep their look and get their 40px by a hit area that reaches past them. */
+
+    /* Conversation header: back, the conversation as a pill, the icons. */
+    header { flex-wrap: nowrap; align-items: center; gap: 4px; padding: 6px 8px; }
+    header .left { flex: 1; align-items: center; gap: 4px; }
+    header .right { flex: none; flex-wrap: nowrap; align-items: center; gap: 0; }
+    header :is(#live, #pending, #directory, #identity, #version, #logout, #open-settings, #toggle-sidebar, .channel-bell) { display: none; }
+    .icon-button, #toggle-members { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--text); }
+    #toggle-members .label-text, #send-row .label-text { display: none; }
+    :is(.icon-button, #toggle-members) svg { display: block; }
+    :is(.icon-button, #toggle-members):is([aria-pressed=true], [aria-expanded=true]) { background: var(--hover); }
+    .channel-head { flex: 1; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 16px 4px 12px; border-radius: 22px; background: var(--hover); }
+    .lead { display: grid; place-items: center; flex: none; min-width: 20px; font-size: var(--font-l); font-weight: 700; color: var(--muted); }
+    .lead .dot { margin: 0; width: 12px; height: 12px; }
+    .channel-names { flex: 1; display: flex; flex-direction: column; line-height: 1.25; }
+    header .left .channel-names .title { display: block; font-size: var(--font); font-weight: 700; }
+    header .left .channel-names .muted { display: block; font-size: var(--font-xs); }
+    #search-bar, #type-filter { display: none; }
+    #app.tools-open :is(#search-bar, #type-filter) { display: flex; }
+    #search-bar, #type-filter, #messages, #results { padding-left: 12px; padding-right: 12px; }
+    #search { border-radius: 22px; padding: 0 16px; }
+    #type-filter { flex-wrap: wrap; gap: 10px 6px; padding-top: 12px; padding-bottom: 12px; }
+    #type-filter .chip { position: relative; flex: none; min-height: 34px; padding: 0 12px; border-radius: 17px; }
+    #type-filter .chip::after { content: ""; position: absolute; inset: -5px -2px; }
+
+    /* Messages: a 40px tile, the sender in bold with a muted time, the text below. */
+    .message { border-top: 0; column-gap: 12px; }
+    .meta.slim, .meta > .cut.muted, .meta > .seq { display: none; }
+    .meta { gap: 0 8px; }
+    .meta > .from { order: 1; font-weight: 700; }
+    .message .meta > .time { order: 2; width: auto; }
+    .meta > .pill { order: 3; position: relative; border: 0; border-radius: 4px; background: var(--hover); padding: 0 6px; }
+    .meta > .badge { order: 4; }
+    .badge.verified { padding: 0; background: none; font-size: 0; }
+    .badge.verified::before { content: "\2713"; font-size: var(--font-xs); color: var(--muted); }
+    .avatar { border-radius: 8px; }
+    .in-thread { box-shadow: none; }
+    .date-sep { display: block; position: relative; margin: 14px 0 8px; text-align: center; }
+    .date-sep::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--border); }
+    .date-sep span { position: relative; display: inline-block; padding: 2px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--panel); font-size: var(--font-s); font-weight: 600; }
+    /* A message's action shows when it is tapped; it covers the row's right edge only then. */
+    button.raw-button { top: 0; min-width: 44px; min-height: 44px; display: grid; place-items: center; opacity: 0; pointer-events: none; }
+    .message.tapped button.raw-button, .message:hover button.raw-button, .message:focus-within button.raw-button { opacity: 1; pointer-events: auto; background: var(--panel); box-shadow: 0 0 0 1px var(--border); }
+    /* The sender, target and type buttons in a message keep their look and get their 44px by a hit area that reaches past them. */
     button.tag { position: relative; }
     button.tag::after { content: ""; position: absolute; inset: -11px -4px; }
-    header { flex-wrap: wrap; align-items: center; padding: 4px 8px; }
-    header .right { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
-    #identity, #version { display: none; }
-    #search-bar, #type-filter, form { padding-left: 8px; padding-right: 8px; }
-    #messages, #results { padding-left: 8px; padding-right: 8px; }
-    :root { --time-col: 56px; }
-    /* A message's action shows when it is tapped; the button's column is kept free so it never covers text. */
-    .message .body { padding-right: 40px; }
-    button.raw-button { top: 0; min-width: 40px; min-height: 40px; display: grid; place-items: center; opacity: 0; pointer-events: none; }
-    .message.tapped button.raw-button, .message:hover button.raw-button, .message:focus-within button.raw-button { opacity: 1; pointer-events: auto; }
     /* No tooltips on touch: names wrap, as with the "Long names: wrap" setting. */
     #messages :is(.cut, .pill) { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
     #messages .meta > * { white-space: normal; }
     #messages .pill { display: inline; }
+
+    /* Composer: a rounded field between "+" (type, title and targets) and send; read-only shows the note instead. */
+    #composer { grid-template-columns: 44px minmax(0, 1fr) 44px; grid-template-areas: "options options options" "plus text send" "note note note";
+      align-items: end; gap: 4px; padding: 6px 8px max(8px, env(safe-area-inset-bottom)); }
+    .options { display: none; grid-area: options; gap: 6px; padding: 4px 4px 6px; }
+    #composer.options-open .options { display: grid; }
+    #composer-plus { grid-area: plus; }
+    #composer textarea { grid-area: text; min-height: 44px; max-height: 35dvh; padding: 10px 16px; border-radius: 22px; resize: none; field-sizing: content; }
+    #send-row { display: contents; }
+    #send-row button { grid-area: send; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; }
+    #send-row svg { display: block; }
+    #send-note { grid-area: note; display: none; padding: 2px 8px; text-align: center; }
+    #composer.read-only #send-note, #send-note:is(.error, .done) { display: block; }
+    #composer.read-only :is(.options, #composer-plus, textarea, #send-row button) { display: none; }
+
     #settings-dialog, #raw-dialog, #channel-dialog, #direct-dialog { width: 100vw; max-width: none; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
     #settings-dialog .settings-box, #raw-dialog .settings-box, #channel-dialog .settings-box, #direct-dialog .settings-box { padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
     #raw-dialog .settings-box { height: 100%; max-height: none; }
@@ -378,7 +448,6 @@
     #settings-dialog select { min-width: 0; max-width: 100%; }
   }
   @media (hover: none) { .meta.slim { opacity: .6; } }
-  @media (max-width: 700px) and (prefers-reduced-motion: reduce) { #sidebar { transition: none; } }
 </style>
 </head>
 <body>
@@ -390,10 +459,13 @@
     <div id="login-note" role="alert"></div>
   </form>
 </div>
-<div id="app">
-  <div id="scrim" aria-hidden="true"></div>
+<div id="app" data-screen="home">
   <aside id="sidebar" tabindex="-1">
-    <h1>Agent Bus monitor</h1>
+    <div class="side-head">
+      <div class="side-title"><h1>Agent Bus monitor</h1><div id="home-status" class="phone-only muted cut"></div></div>
+      <button class="icon-button open-settings" type="button" title="Settings" aria-label="Settings" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg></button>
+    </div>
+    <div class="banner home-banner" hidden>No password set: anyone who can reach this page sees all traffic. Set one with <code>agent-busctl monitor password</code>.</div>
     <div id="favourites-section" hidden><h2><button class="section" type="button" data-section="favourites" aria-expanded="true">Favourites</button></h2><ul id="favourites"></ul></div>
     <h2 class="with-action"><button class="section" type="button" data-section="channels" aria-expanded="true">Channels</button><button class="add" id="create-channel" type="button" title="Create Channel&hellip;" aria-label="Create Channel" aria-haspopup="dialog">+</button></h2><ul id="channels"></ul>
     <h2 class="with-action"><button class="section" type="button" data-section="dms" aria-expanded="true">Direct messages</button><button class="add" id="new-direct" type="button" title="New direct message&hellip;" aria-label="New direct message" aria-haspopup="dialog" hidden>+</button></h2><ul id="dms"></ul>
@@ -402,15 +474,21 @@
   </aside>
   <div class="handle" id="sidebar-handle" role="separator" aria-orientation="vertical" aria-label="Resize the channel list" tabindex="0" title="Drag to resize, double-click to reset"></div>
   <main>
-    <div id="banner" hidden>No password set: anyone who can reach this page sees all traffic. Set one with <code>agent-busctl monitor password</code>.</div>
+    <div class="banner" hidden>No password set: anyone who can reach this page sees all traffic. Set one with <code>agent-busctl monitor password</code>.</div>
     <header>
       <div class="left">
+        <button class="icon-button" id="back" type="button" title="Conversations" aria-label="Back to the conversations"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
         <button class="toggle" id="toggle-sidebar" type="button" title="Show or hide the channel list" aria-pressed="true">Channels</button>
-        <div><span class="title cut" id="channel-title">Select a channel</span> <span class="muted cut" id="channel-description"></span> <button class="toggle" id="channel-bell" type="button" aria-pressed="false" hidden></button></div>
+        <div class="channel-head">
+          <span class="lead" id="channel-lead" aria-hidden="true"></span>
+          <div class="channel-names"><span class="title cut" id="channel-title">Select a channel</span> <span class="muted cut" id="channel-description"></span> <button class="toggle channel-bell" id="channel-bell" type="button" aria-pressed="false" hidden></button></div>
+        </div>
       </div>
-      <div class="right"><span id="live">connecting...</span><span id="pending" class="muted" hidden></span><span id="directory" class="muted" hidden></span><span id="identity" class="muted cut"></span><span id="version" class="muted cut"></span><button id="logout" type="button" hidden>Log out</button>
-        <button class="toggle" id="open-settings" type="button" title="Settings" aria-label="Settings" aria-haspopup="dialog">&#9881;</button>
-        <button class="toggle" id="toggle-members" type="button" title="Show or hide the members panel" aria-pressed="true">Members</button></div>
+      <div class="right"><span id="live">connecting...</span><span id="pending" class="muted" hidden></span><span id="directory" class="muted" hidden></span><span id="identity" class="muted cut"></span><span id="version" class="muted cut"></span><button id="logout" class="logout" type="button" hidden>Log out</button>
+        <button class="toggle open-settings" id="open-settings" type="button" title="Settings" aria-label="Settings" aria-haspopup="dialog">&#9881;</button>
+        <button class="icon-button" id="toggle-tools" type="button" title="Search and filter" aria-label="Search and filter" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
+        <button class="icon-button" id="open-details" type="button" title="Details" aria-label="Details" hidden><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button>
+        <button class="toggle" id="toggle-members" type="button" title="Show or hide the members panel" aria-label="Members" aria-pressed="true"><span class="label-text">Members</span><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.7a3.5 3.5 0 010 6.6M18 14.4c2.2.7 3.5 2.6 3.5 5.6"/></svg></button></div>
     </header>
     <div id="search-bar">
       <input id="search" type="search" placeholder="Search all channels (press /)" aria-label="Search" autocomplete="off" spellcheck="false"
@@ -420,23 +498,26 @@
     <div id="messages"></div>
     <div id="results" hidden></div>
     <form id="composer">
-      <div class="row">
-        <select name="type" aria-label="Type"></select>
-        <input name="title" placeholder="Title (optional)" aria-label="Title">
-      </div>
-      <div class="row" id="targets">
-        <span class="muted">Aimed at:</span>
-        <span id="target-chips" class="row"></span>
-        <input id="target-input" autocomplete="off" aria-label="Aim the message at (type @ for completions)">
+      <div class="options">
+        <div class="row">
+          <select name="type" aria-label="Type"></select>
+          <input name="title" placeholder="Title (optional)" aria-label="Title">
+        </div>
+        <div class="row" id="targets">
+          <span class="muted">Aimed at:</span>
+          <span id="target-chips" class="row"></span>
+          <input id="target-input" autocomplete="off" aria-label="Aim the message at (type @ for completions)">
+        </div>
       </div>
       <ul id="completions" role="listbox" aria-label="Completions" hidden></ul>
+      <button class="icon-button" id="composer-plus" type="button" title="Type, title and targets" aria-label="Type, title and targets" aria-expanded="false"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>
       <textarea name="text" placeholder="Message (@ completes an agent)" aria-label="Message"></textarea>
-      <div class="row" id="send-row"><button type="submit">Send</button><span id="send-note"></span></div>
+      <div class="row" id="send-row"><button type="submit" aria-label="Send"><span class="label-text">Send</span><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><span id="send-note"></span></div>
     </form>
   </main>
   <div class="handle" id="members-handle" role="separator" aria-orientation="vertical" aria-label="Resize the members panel" tabindex="0" title="Drag to resize, double-click to reset"></div>
   <aside id="members-panel" tabindex="-1">
-    <div class="panel-head"><button class="phone-only toggle" id="close-members" type="button">Back</button><h2>Members</h2></div>
+    <div class="panel-head"><button class="icon-button" id="close-members" type="button" title="Back" aria-label="Back"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Members</h2><button class="icon-button channel-bell" id="panel-bell" type="button" aria-pressed="false" hidden></button></div>
     <form id="member-invite" hidden><select name="agent" aria-label="Agent to invite"></select><button type="submit">Invite</button></form>
     <p id="member-note" class="muted" hidden></p>
     <ul id="members"></ul>
@@ -489,6 +570,11 @@
         <div><button type="button" id="enable-notifications"></button></div>
       </div>
       <div class="muted">Without desktop notifications the tab title counts the new messages. A channel you are looking at never notifies.</div>
+    </fieldset>
+    <fieldset class="session">
+      <legend>Session</legend>
+      <div id="session-status"></div>
+      <div class="settings-actions"><button type="button" class="logout" hidden>Log out</button></div>
     </fieldset>
     <fieldset>
       <legend>Backup</legend>
@@ -638,26 +724,25 @@ function isHidden(name) {
   return layout[name + "Hidden"] ?? innerWidth < PANELS[name].hideBelowPx;
 }
 
-// On a phone (the stylesheet's breakpoint) the panels are overlays: the header buttons open them and
+// On a phone (the stylesheet's breakpoint) the page has two screens, the list of conversations and one
+// conversation (see showHome), and the members panel is an overlay that the header button opens;
 // the layout's widths and hidden flags do not apply.
 const phone = matchMedia("(max-width: 700px)");
-const OVERLAY_CLASS = { sidebar: "drawer-open", members: "members-open" };
 
 function isOpen(name) {
-  return phone.matches ? $("app").classList.contains(OVERLAY_CLASS[name]) : !isHidden(name);
+  return phone.matches ? name === "members" && $("app").classList.contains("members-open") : !isHidden(name);
 }
 
-function setOverlay(name, open) {
-  $("app").classList.toggle(OVERLAY_CLASS[name], open);
-  $("toggle-" + name).setAttribute("aria-pressed", String(open));
-  if (open) $(name === "sidebar" ? "sidebar" : "close-members").focus();
+function setMembersOpen(open) {
+  $("app").classList.toggle("members-open", open);
+  $("toggle-members").setAttribute("aria-pressed", String(open));
+  if (open) $("close-members").focus();
 }
 
-// Closes what is in front: an agent's details, else the members panel, else the drawer.
+// Closes what is in front: an agent's details, else the members panel.
 function closeTopOverlay() {
   if (state.detailAgent) { state.detailAgent = null; renderDetail(); }
-  else if (isOpen("members")) setOverlay("members", false);
-  else if (isOpen("sidebar")) setOverlay("sidebar", false);
+  else if (isOpen("members")) setMembersOpen(false);
   else return false;
   return true;
 }
@@ -708,21 +793,70 @@ for (const [name, panel] of Object.entries(PANELS)) {
     if (step) { event.preventDefault(); resize(layout[name] + panel.side * step); }
   });
   $("toggle-" + name).addEventListener("click", () => {
-    if (phone.matches) setOverlay(name, !isOpen(name));
+    if (phone.matches) setMembersOpen(!isOpen("members"));
     else { layout[name + "Hidden"] = !isHidden(name); applyLayout(); }
   });
 }
 addEventListener("resize", applyLayout);
 applyLayout();
 
-$("scrim").addEventListener("click", () => setOverlay("sidebar", false));
-$("close-members").addEventListener("click", () => setOverlay("members", false));
-// Picking a channel or an agent closes the drawer; the stars and bells stop their click.
-$("sidebar").addEventListener("click", (event) => { if (event.target.closest("li.item")) setOverlay("sidebar", false); });
+$("close-members").addEventListener("click", () => setMembersOpen(false));
+// A phone has no "/" key, and little room for hints.
+function placeHints() {
+  $("search").placeholder = phone.matches ? "Search all channels" : "Search all channels (press /)";
+  document.forms.composer.text.placeholder = phone.matches ? "Message" : "Message (@ completes an agent)";
+}
+placeHints();
 phone.addEventListener("change", () => {
-  for (const name of Object.keys(OVERLAY_CLASS)) $("app").classList.remove(OVERLAY_CLASS[name]);
+  placeHints();
+  setMembersOpen(false);
+  applySettings();
   applyLayout();
+  if (state.selected) renderMessages(false);
+  else renderHeader();
 });
+
+// ---- screens
+
+// On a phone the page is the list of conversations (home) or one conversation (chat). Opening a
+// conversation adds a history entry, so that the system's back gesture or the back arrow returns to
+// the list; with nothing open, the page marks nothing as read.
+function openChat() {
+  if ($("app").dataset.screen === "chat") return;
+  $("app").dataset.screen = "chat";
+  history.pushState(null, "");
+}
+
+function showHome() {
+  $("app").dataset.screen = "home";
+  setToolsOpen(false);
+  setMembersOpen(false);
+  state.selected = null;
+  state.detailAgent = null;
+  history.replaceState(null, "", location.pathname + location.search);
+  $("messages").replaceChildren();
+  renderSidebar();
+}
+
+$("back").addEventListener("click", () => history.back());
+addEventListener("popstate", () => { if (phone.matches && $("app").dataset.screen === "chat") showHome(); });
+
+// The search and the type filter wait behind the header's search icon.
+function setToolsOpen(open) {
+  $("app").classList.toggle("tools-open", open);
+  $("toggle-tools").setAttribute("aria-pressed", String(open));
+  if (open) $("search").focus();
+  else { $("search").value = ""; closeSearch(); }
+}
+
+$("toggle-tools").addEventListener("click", () => setToolsOpen(!$("app").classList.contains("tools-open")));
+
+// The keyboard shrinks what is visible, not always the layout viewport (iOS); the page follows the visible one.
+if (window.visualViewport) {
+  const followViewport = () => $("app").style.setProperty("--app-height", visualViewport.height + "px");
+  visualViewport.addEventListener("resize", followViewport);
+  followViewport();
+}
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && !event.defaultPrevented && phone.matches && !document.querySelector("dialog[open]")) closeTopOverlay();
 });
@@ -923,17 +1057,33 @@ function shortTime(time, now, relative) {
   return at.getFullYear() === today.getFullYear() ? date : date + " " + at.getFullYear();
 }
 
-function formatTime(time) {
-  return time ? shortTime(time, Date.now(), settings.timeFormat === "relative") : "";
+const dayKey = (time) => new Date(time).toDateString();
+
+// The date line between the days of a conversation: "Today", "Yesterday", "9 Jun", "28 Feb 2025".
+function dayLabel(time) {
+  const at = new Date(time), now = new Date();
+  const days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(at.getFullYear(), at.getMonth(), at.getDate())) / DAY_MS);
+  if (days === 0) return "Today";
+  if (days === 1) return "Yesterday";
+  const date = at.getDate() + " " + MONTHS[at.getMonth()];
+  return at.getFullYear() === now.getFullYear() ? date : date + " " + at.getFullYear();
 }
 
-function timeSpan(time) {
+// With `clockOnly` a time that is not relative is only "14:05": a phone's date lines say the day.
+function formatTime(time, clockOnly = false) {
+  if (!time) return "";
+  const relative = settings.timeFormat === "relative";
+  if (clockOnly && !relative) return shortTime(time, new Date(time).getTime(), false);
+  return shortTime(time, Date.now(), relative);
+}
+
+function timeSpan(time, clockOnly = false) {
   const full = time ? new Date(time).toLocaleString(undefined, { dateStyle: "full", timeStyle: "medium" }) : "";
-  return el("span", { class: "muted time", "data-time": time || "", title: full }, formatTime(time));
+  return el("span", { class: "muted time", "data-time": time || "", "data-clock-only": String(clockOnly), title: full }, formatTime(time, clockOnly));
 }
 
 function refreshTimes() {
-  for (const span of document.querySelectorAll(".time[data-time]")) span.textContent = formatTime(span.dataset.time);
+  for (const span of document.querySelectorAll(".time[data-time]")) span.textContent = formatTime(span.dataset.time, span.dataset.clockOnly === "true");
 }
 
 // ---- the panel
@@ -943,7 +1093,7 @@ function applySettings() {
   root.dataset.density = settings.density;
   root.dataset.font = settings.fontSize;
   root.dataset.names = settings.names;
-  for (const key of ["timestamps", "badge", "sequence", "avatars"]) root.dataset[key] = settings[key] ? "on" : "off";
+  for (const key of ["timestamps", "badge", "sequence", "avatars"]) root.dataset[key] = settings[key] || (key === "avatars" && phone.matches) ? "on" : "off";
   applyTheme();
 }
 
@@ -1043,7 +1193,7 @@ buildSettingsPanel();
 applySettings();
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { applySettings(); syncSettingsPanel(); });
 
-$("open-settings").addEventListener("click", () => {
+for (const button of document.querySelectorAll(".open-settings")) button.addEventListener("click", () => {
   syncSettingsPanel();
   $("settings-json").value = JSON.stringify(settings, null, 2);
   note("");
@@ -1092,12 +1242,14 @@ document.forms["login-form"].addEventListener("submit", async (event) => {
   start();
 });
 
-$("logout").addEventListener("click", async () => {
+for (const button of document.querySelectorAll(".logout")) button.addEventListener("click", async () => {
   await fetch("/api/v1/logout", { method: "POST" });
   state.messages.clear();
   state.exhausted.clear();
   state.generation++; // an older page still on its way is not for the next login
   state.olderErrors.clear();
+  if (phone.matches) showHome();
+  $("settings-dialog").close();
   showLogin();
 });
 
@@ -1332,14 +1484,16 @@ async function refresh() {
     else if (state.selected) state.members = await api(`/api/v1/members?channel=${encodeURIComponent(state.selected)}`).catch(() => []);
   } catch (error) {
     $("live").textContent = error instanceof TypeError ? "offline" : "error: " + error.message;
+    renderHomeStatus();
     return;
   }
   initReadMarkers();
   showLive();
-  $("banner").hidden = state.status.password_set !== false;
+  for (const banner of document.querySelectorAll(".banner")) banner.hidden = state.status.password_set !== false;
   renderIdentity();
   renderSidebar();
   renderMembers();
+  renderHeader();
   renderComposer();
 }
 
@@ -1352,7 +1506,7 @@ function renderIdentity() {
   $("identity").textContent = text;
   $("identity").title = text;
   $("version").textContent = state.status.version ? "bus-monitor " + state.status.version : "";
-  $("logout").hidden = !loggedIn;
+  for (const button of document.querySelectorAll(".logout")) button.hidden = !loggedIn;
   // Approving happens in the terminal (agent-busctl ca review): the page only says that someone waits.
   const pending = state.status.pending_enrollments || 0;
   $("pending").hidden = pending === 0;
@@ -1363,12 +1517,22 @@ function renderIdentity() {
   $("directory").hidden = !directory.error;
   $("directory").textContent = "directory not readable";
   $("directory").title = (directory.error || "") + (directory.version ? " (busd announced " + directory.version + ")" : "");
+  $("session-status").textContent = [text, $("version").textContent, ...(pending ? [$("pending").textContent] : []), ...(directory.error ? [$("directory").textContent] : [])].join("\n");
+  renderHomeStatus();
+}
+
+// The home screen's one muted line under the title: the feed, and what needs the owner.
+function renderHomeStatus() {
+  const warnings = ["pending", "directory"].filter((id) => !$(id).hidden).map((id) => $(id).textContent);
+  $("home-status").textContent = [$("live").textContent, ...warnings].join(" \u00b7 ");
 }
 
 async function select(channelId) {
   // Opening the open channel again (a click, a search hit) keeps its "New" line.
   const reopened = channelId === state.selected;
   state.selected = channelId;
+  if (phone.matches) openChat();
+  renderHeader();
   history.replaceState(null, "", "#" + encodeURIComponent(channelId));
   if (!reopened) { state.marker = null; state.seen.clear(); state.olderErrors.delete(channelId); $("member-note").hidden = true; }
   if (state.emptyDirects.has(channelId)) {
@@ -1493,7 +1657,7 @@ function renderDetail() {
   const workers = (view.workers || []).map((w) => el("div", { class: "entry" }, w.description + " (" + ago(w.since) + (w.context ? ", " + contextShort(w.context) : "") + ")"));
   const recent = (view.recent || []).slice().reverse().map((e) => el("div", { class: "entry" }, el("span", { class: "muted" }, ago(e.at) + " ago "), e.text));
   box.replaceChildren(
-    el("button", { class: "phone-only toggle", type: "button", onclick: closeTopOverlay }, "Back"),
+    el("button", { class: "icon-button", type: "button", title: "Back", "aria-label": "Back", onclick: closeTopOverlay }, $("back").firstElementChild.cloneNode(true)),
     el("h2", { class: "cut", title: state.detailAgent }, state.detailAgent),
     el("div", { class: "entry" }, el("span", { class: "dot " + stateClass(view.state) }), view.state + since),
     ...(view.context ? [el("div", { class: "entry" }, "Context: " + contextLong(view.context))] : []),
@@ -1515,14 +1679,14 @@ function toggleFavourite(channelId) {
 function toggleSubscription(channelId) {
   if (!state.subscribed.delete(channelId)) state.subscribed.add(channelId);
   putPref("subscribed", state.subscribed);
-  const fromHeader = document.activeElement === $("channel-bell");
+  const fromHeader = document.activeElement.matches(".channel-bell");
   renderSidebar();
   renderHeader();
   // The sidebar list was rebuilt: keep the keyboard on the bell that moved.
   if (!fromHeader) document.querySelector(`button.bell[data-channel="${CSS.escape(channelId)}"]`)?.focus();
 }
 
-$("channel-bell").addEventListener("click", () => state.selected && toggleSubscription(state.selected));
+for (const bell of document.querySelectorAll(".channel-bell")) bell.addEventListener("click", () => state.selected && toggleSubscription(state.selected));
 
 const sectionButton = (section) => document.querySelector(`button.section[data-section="${section}"]`);
 
@@ -1699,7 +1863,7 @@ function renderMembers() {
   const manage = canManageMembers();
   const nothing = members.length === 0 && !manage;
   $("toggle-members").hidden = nothing;
-  if (nothing) $("app").classList.remove("members-open");
+  if (nothing) setMembersOpen(false);
   applyLayout();
   const memberRow = (id) => {
     const row = el("li", { class: "member", onclick: () => showDetail(id) }, agentLine(id, presenceOf(id)));
@@ -1789,10 +1953,7 @@ $("channel-form").addEventListener("submit", async (event) => {
     await new Promise((resolve) => setTimeout(resolve, 500));
     await refresh();
   }
-  if (channelById(id)) {
-    setOverlay("sidebar", false);
-    select(id);
-  }
+  if (channelById(id)) select(id);
 });
 
 // The agent picker of "+": every agent of the directory but the monitor's own and the removed
@@ -1809,7 +1970,6 @@ function renderDirectPicker() {
 
 async function pickDirect(agentId) {
   $("direct-dialog").close();
-  setOverlay("sidebar", false);
   await openDirect(agentId);
   document.forms.composer.text.focus();
 }
@@ -1827,19 +1987,44 @@ $("direct-filter").addEventListener("keydown", (event) => {
 $("cancel-direct").addEventListener("click", () => $("direct-dialog").close());
 $("direct-dialog").addEventListener("click", (event) => { if (event.target === $("direct-dialog")) $("direct-dialog").close(); });
 
+// The phone's header pill: a lead (the "#" or the agent's state dot), the name, and a muted second line.
+function pillOf(channel) {
+  if (channel.kind === "dm" && isOwnDirect(channel)) {
+    const other = otherAgent(channel);
+    const view = presenceOf(other);
+    return { lead: el("span", { class: "dot " + stateClass(view.state) }), name: displayName(other, state.ambiguous), sub: view.state.replaceAll("_", " ") };
+  }
+  if (channel.kind === "dm") return { lead: "\u21c4", name: dmAgents(channel).map(shortName).join(" \u21c4 "), sub: "between other agents" };
+  const members = state.members.length;
+  return { lead: "#", name: channel.kind === "general" ? "general" : channel.name,
+    sub: [members ? members + (members === 1 ? " member" : " members") : "", channel.description || ""].filter(Boolean).join(" \u00b7 ") };
+}
+
 function renderHeader() {
   const channel = channelById(state.selected);
-  const title = channel ? describeChannel(channel) : "Select a channel";
+  const pill = channel && phone.matches ? pillOf(channel) : null;
+  const title = pill ? pill.name : channel ? describeChannel(channel) : "Select a channel";
+  const description = pill ? pill.sub : channel ? channel.description || "" : "";
   $("channel-title").textContent = title;
   $("channel-title").title = title;
-  $("channel-description").textContent = channel ? channel.description || "" : "";
-  $("channel-description").title = channel ? channel.description || "" : "";
+  $("channel-description").textContent = description;
+  $("channel-description").title = description;
+  $("channel-lead").replaceChildren(...(pill ? [pill.lead] : []));
+  // A direct message has no members to list: its icon opens the other agent's details.
+  $("open-details").hidden = !(channel && isOwnDirect(channel));
   const subscribed = Boolean(channel) && state.subscribed.has(channel.id);
-  $("channel-bell").hidden = !channel;
-  $("channel-bell").textContent = bellGlyph(subscribed);
-  $("channel-bell").title = bellTitle(subscribed);
-  $("channel-bell").setAttribute("aria-pressed", String(subscribed));
+  for (const bell of document.querySelectorAll(".channel-bell")) {
+    bell.hidden = !channel;
+    bell.textContent = bellGlyph(subscribed);
+    bell.title = bellTitle(subscribed);
+    bell.setAttribute("aria-pressed", String(subscribed));
+  }
 }
+
+$("open-details").addEventListener("click", () => {
+  const channel = channelById(state.selected);
+  if (channel) showDetail(otherAgent(channel));
+});
 
 // "-> recipient" for a direct message (the envelope's to is an agent), "-> #channel" otherwise.
 function destination(message) {
@@ -2103,8 +2288,8 @@ function renderMessage(message, grouped, depth, reply, thread) {
   const header = grouped
     ? el("div", { class: "meta slim" }, timeSpan(message.time))
     : el("div", { class: "meta" },
-      timeSpan(message.time),
-      message.from ? tagButton("from cut", "from", message.from, message.from) : el("span", { class: "from cut" }, "unknown sender"),
+      timeSpan(message.time, phone.matches),
+      message.from ? tagButton("from cut", "from", message.from, phone.matches ? displayName(message.from, state.ambiguous) : message.from) : el("span", { class: "from cut" }, "unknown sender"),
       ...(message.to ? [destination(message)] : []),
       ...(message.type ? [tagButton("pill", "type", message.type, message.type)] : []),
       el("span", { class: "badge " + message.status }, STATUS_LABEL[message.status] || message.status),
@@ -2245,6 +2430,8 @@ function renderMessages(scrollToEnd) {
     const previous = entries[i - 1];
     const thread = summaries.get(message);
     const key = keys.get(message);
+    // The date line is for the flat list; the thread view's cards would be cut by it.
+    const newDay = !state.threads && Boolean(message.time) && (!previous || !previous.message.time || dayKey(previous.message.time) !== dayKey(message.time));
     if (state.threads && depth === 0) {
       card = thread.replies ? el("div", { class: "thread" }) : null;
       if (card) {
@@ -2253,7 +2440,7 @@ function renderMessages(scrollToEnd) {
       }
     }
     // A thread with unseen mail is not grouped: its "new" badge sits in the header, which a grouped row hides.
-    const grouped = settings.grouping && i !== markerAt && !(thread || {}).unseen && previous
+    const grouped = (settings.grouping || phone.matches) && !newDay && i !== markerAt && !(thread || {}).unseen && previous
       && previous.parent === parent && previous.replyTo === replyTo && continues(previous.message, message);
     // A follow-up of a group answers what the row above does; in the thread view a reply right under its parent needs no line.
     const reply = grouped || (state.threads && parent && previous.message === parent) ? null : replyLine(entry, shownSequences);
@@ -2263,6 +2450,7 @@ function renderMessages(scrollToEnd) {
       row.style.setProperty("--thread-hue", threadHue(key));
     }
     const nodes = [
+      ...(newDay ? [el("div", { class: "date-sep", role: "separator" }, el("span", {}, dayLabel(message.time)))] : []),
       ...(i === markerAt ? [el("div", { class: "new-marker", role: "separator" }, "New")] : []),
       row,
       ...(thread && thread.replies ? [repliesLine(thread)] : []),
@@ -2297,8 +2485,15 @@ function renderComposer() {
     else note.textContent = "Sending as " + state.status.agent + (to.kind === "agent" ? " to " + to.name : "");
   }
   form.classList.toggle("fixed", !canSend || to.kind === "agent");
+  form.classList.toggle("read-only", !canSend);
   syncComposer();
 }
+
+// On a phone "+" opens the type, the title and the targets above the field.
+$("composer-plus").addEventListener("click", () => {
+  const open = document.forms.composer.classList.toggle("options-open");
+  $("composer-plus").setAttribute("aria-expanded", String(open));
+});
 
 // Tells the stylesheet whether the composer holds something (text, targets or an error: it stays
 // open) and whether its note must show at rest (an error, "Sent.", or a read-only or fixed-target state).
@@ -2518,6 +2713,7 @@ function searchTerm(key, value) {
 // The box holds plain text, so the term can be edited or deleted like the rest of the query.
 function addSearchTerm(term) {
   const box = $("search");
+  $("app").classList.add("tools-open"); // a phone shows the search bar only then
   if (!` ${box.value} `.includes(` ${term} `)) box.value = (box.value.trim() + " " + term).trim();
   box.focus();
   clearTimeout(searchTimer);
@@ -2625,6 +2821,7 @@ function showLive() {
   const busUp = !state.status || state.status.bus === "live";
   $("live").textContent = !state.feedOpen ? "reconnecting..." : busUp ? "live" : "bus disconnected, reconnecting...";
   $("live").className = state.feedOpen && busUp ? "on" : "";
+  renderHomeStatus();
 }
 
 // ---- notifications ----
@@ -2819,7 +3016,9 @@ async function start() {
   await refresh();
   if (state.loggedOut) return;
   const wanted = decodeURIComponent(location.hash.slice(1));
-  await select(state.channels.some((c) => c.id === wanted) ? wanted : "general");
+  // A phone starts at its list of conversations, or where the address says.
+  if (state.channels.some((c) => c.id === wanted)) await select(wanted);
+  else if (!phone.matches) await select("general");
   connectEvents();
 }
 
