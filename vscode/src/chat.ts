@@ -450,22 +450,26 @@ export class ChatPanels implements vscode.Disposable {
   button:disabled { opacity: 0.5; cursor: default; }
   #note:empty { display: none; }
   #note { padding: 8px 12px; border-top: 1px solid var(--vscode-panel-border); color: var(--vscode-descriptionForeground); }
-  #composer { position: relative; margin: 8px 12px 10px; border: 1px solid var(--vscode-input-border, var(--vscode-widget-border, var(--vscode-panel-border))); background: var(--vscode-input-background); border-radius: 8px; }
-  #composer:focus-within { border-color: var(--vscode-focusBorder); }
+  #composer { position: relative; margin: 8px 12px 10px; }
   #composer textarea, #composer input { display: block; box-sizing: border-box; width: 100%; color: var(--vscode-input-foreground); background: transparent; border: 0; outline: 0; padding: 0; }
   #composer ::placeholder { color: var(--vscode-input-placeholderForeground); }
-  #composer textarea { resize: none; max-height: 10lh; padding: 8px 10px 4px; line-height: 1.4; }
-  #composer #title { font-weight: bold; padding: 6px 10px; border-bottom: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); border-radius: 8px 8px 0 0; }
-  #composer #title:hover { background: var(--vscode-list-hoverBackground); }
-  #composer #title:focus { border-bottom-color: var(--vscode-focusBorder); }
-  #composer textarea:hover { background: var(--vscode-list-hoverBackground); }
+  /* The pill: "+" opens the options, the field grows with the text, send is a round button. */
+  #field { display: flex; align-items: flex-end; gap: 4px; padding: 3px; border: 1px solid var(--vscode-input-border, var(--vscode-widget-border, var(--vscode-panel-border))); border-radius: 18px; background: var(--vscode-input-background); }
+  #field:focus-within { border-color: var(--vscode-focusBorder); }
+  #field textarea { flex: 1; min-width: 0; resize: none; max-height: 10lh; padding: 6px 4px; line-height: 1.4; }
+  #plus { flex: none; width: 28px; height: 28px; padding: 0; border-radius: 50%; font-size: 1.3em; line-height: 1; color: var(--vscode-descriptionForeground); background: transparent; }
+  #plus:hover:not(:disabled), #plus[aria-expanded="true"] { color: var(--vscode-foreground); background: var(--vscode-toolbar-hoverBackground); }
+  #plus:focus-visible, #send:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
+  #options { margin-bottom: 6px; border: 1px solid var(--vscode-input-border, var(--vscode-widget-border, var(--vscode-panel-border))); border-radius: 8px; background: var(--vscode-input-background); }
+  #options:focus-within { border-color: var(--vscode-focusBorder); }
+  #options #title { font-weight: bold; padding: 6px 10px; border-bottom: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); }
   .field-label { flex: none; font-size: 0.8em; color: var(--vscode-descriptionForeground); }
   #targets { padding: 1px 4px; border: 1px solid transparent; border-radius: 6px; }
   #targets:hover { background: var(--vscode-list-hoverBackground); }
   #targets:focus-within { border-color: var(--vscode-focusBorder); }
   #toolbar select.pill:hover, #toolbar select.pill:focus-visible { border-color: var(--vscode-focusBorder); }
-  #toolbar { display: flex; align-items: center; gap: 6px; padding: 2px 6px 6px 8px; }
-  #toolbar button:focus-visible, #toolbar select:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
+  #toolbar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; }
+  #toolbar select:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
   #completions { position: absolute; bottom: 100%; left: 0; margin: 0 0 4px; padding: 3px; list-style: none; max-height: 12em; overflow-y: auto; min-width: 10em; color: var(--vscode-editorSuggestWidget-foreground); background: var(--vscode-editorSuggestWidget-background); border: 1px solid var(--vscode-editorSuggestWidget-border, var(--vscode-widget-border, var(--vscode-focusBorder))); border-radius: 6px; box-shadow: 0 2px 8px var(--vscode-widget-shadow); z-index: 1; }
   #completions li { padding: 2px 8px; border-radius: 4px; cursor: pointer; }
   #completions li.active { color: var(--vscode-editorSuggestWidget-selectedForeground); background: var(--vscode-editorSuggestWidget-selectedBackground); }
@@ -481,6 +485,7 @@ export class ChatPanels implements vscode.Disposable {
   #toolbar .pill[aria-pressed="true"] { color: var(--vscode-foreground); border-color: var(--vscode-focusBorder); }
   #send { flex: none; width: 28px; height: 28px; padding: 0; border-radius: 50%; font-size: 1.1em; line-height: 1; }
   #problem { color: var(--vscode-errorForeground); font-size: 0.9em; }
+  #problem:not(:empty) { margin: 0 0 4px 12px; }
 </style>
 </head>
 <body>
@@ -500,14 +505,19 @@ export class ChatPanels implements vscode.Disposable {
 <div id="note"></div>
 <form id="composer" hidden>
   <ul id="completions" role="listbox" hidden></ul>
-  <input id="title" placeholder="Title (optional)" aria-label="Title">
-  <textarea id="text" rows="1" aria-label="Message"></textarea>
-  <div id="toolbar">
-    <span class="field-label">Type</span>
-    <select id="type" class="pill" aria-label="Type"></select>
-    <span class="field-label">To</span>
-    <div id="targets"><input id="targetInput" placeholder="@ to target" aria-label="To"></div>
-    <span id="problem"></span>
+  <div id="options" hidden>
+    <input id="title" placeholder="Title (optional)" aria-label="Title">
+    <div id="toolbar">
+      <span class="field-label">Type</span>
+      <select id="type" class="pill" aria-label="Type"></select>
+      <span class="field-label">To</span>
+      <div id="targets"><input id="targetInput" placeholder="@ to target" aria-label="To"></div>
+    </div>
+  </div>
+  <div id="problem"></div>
+  <div id="field">
+    <button id="plus" type="button" title="Title, type and targets" aria-label="Title, type and targets" aria-controls="options" aria-expanded="false">+</button>
+    <textarea id="text" rows="1" aria-label="Message"></textarea>
     <button id="send" type="submit" title="Send" aria-label="Send" disabled>↑</button>
   </div>
 </form>

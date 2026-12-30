@@ -43,6 +43,8 @@ const titleInput = document.getElementById("title") as HTMLInputElement;
 const textInput = document.getElementById("text") as HTMLTextAreaElement;
 const sendButton = document.getElementById("send") as HTMLButtonElement;
 const problem = document.getElementById("problem") as HTMLElement;
+const plusButton = document.getElementById("plus") as HTMLButtonElement;
+const options = document.getElementById("options") as HTMLElement;
 const searchToggle = document.getElementById("searchToggle") as HTMLButtonElement;
 const searchbar = document.getElementById("searchbar") as HTMLElement;
 const searchInput = document.getElementById("searchInput") as HTMLInputElement;
@@ -637,6 +639,13 @@ function showState(next: ChatState): void {
   // hid it), asks again: no scroll will. A failed load grows nothing and does not loop.
   if (first || grew) askForOlderIfNearTop();
 }
+
+// "+" shows the title, type and targets above the field, hides them again, and puts the cursor in the title.
+plusButton.addEventListener("click", () => {
+  options.hidden = !options.hidden;
+  plusButton.setAttribute("aria-expanded", String(!options.hidden));
+  if (!options.hidden) titleInput.focus();
+});
 
 // The CSS max-height stops the growth at about ten lines; the text scrolls from there.
 function growComposer(): void {
