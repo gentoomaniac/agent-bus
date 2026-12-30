@@ -299,8 +299,9 @@ in a tool result), and later `unresponsive`.
 `settings.json` at the repository root, next to `.mcp.json`. Claude Code does not read that file; it reads
 `.claude/settings.json` and `.claude/settings.local.json` of the project (and your user settings).
 
-**Fix.** Run `agent-bus setup hooks` (`--project` for one project), then restart the session. The steps
-below are the manual way, and the way to find out why an existing file is not read.
+**Fix.** Run `agent-bus setup hooks` (`--project` for one project; Codex: `--codex`, see
+[codex.md](codex.md)), then restart the session. The steps below are the manual way for Claude Code,
+and the way to find out why an existing file is not read.
 
 1. Move the `hooks` block to `.claude/settings.json` or `.claude/settings.local.json` in the directory Claude
    Code starts in ([claude-code.md](claude-code.md#2-add-the-hooks)).

@@ -56,7 +56,7 @@ const (
 	// noHooksNotice is told once, in the result of a tool call, when no hook has reached the
 	// adapter (docs/troubleshooting.md, "Hooks never fire"): such an agent is never told of mail.
 	noHooksNotice = "agent-bus notice: no hooks of this session reach the bus adapter, so you are not told of new mail and not woken for it. " +
-		"Check your inbox yourself now and then, and tell your owner to run `agent-bus setup hooks` and restart the session (docs/claude-code.md, \"Where the hooks go\")."
+		"Check your inbox yourself now and then, and tell your owner to run `agent-bus setup hooks` (Codex: `--codex`) and restart the session (docs/claude-code.md, docs/codex.md)."
 
 	// shutdownGrace is how long the tool calls in flight get to end after the context is cancelled.
 	shutdownGrace = time.Second
