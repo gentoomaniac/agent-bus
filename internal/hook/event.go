@@ -35,6 +35,7 @@ type hookInput struct {
 	NotificationType string `json:"notification_type"`
 	TranscriptPath   string `json:"transcript_path"`
 	SessionID        string `json:"session_id"`
+	Source           string `json:"source"` // of a SessionStart: startup, resume, clear, compact or fork
 }
 
 // EventFor turns the JSON a hook of the given kind received into a presence event, tagged with the
@@ -74,7 +75,7 @@ func eventOf(kind string, parsed hookInput) (presence.Event, bool) {
 	case "notification":
 		return notificationEvent(parsed.NotificationType)
 	case "session-start":
-		return presence.Event{Kind: presence.EventSessionStart}, true
+		return presence.Event{Kind: presence.EventSessionStart, Detail: plainName(parsed.Source)}, true
 	case "session-end":
 		return presence.Event{Kind: presence.EventSessionEnd}, true
 	}

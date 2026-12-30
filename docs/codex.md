@@ -109,8 +109,10 @@ It wakes only when all of these hold:
 
 - the hooks of section 2 are trusted and have reported the session: their `--harness=codex` flag and the
   `session_id` of the hook input tell the adapter it is a Codex session and which one;
-- the session is idle: a `Stop` or `Interrupt` was seen (for at least 3 seconds, so the `Stop` hook's own notice
-  comes first) and no turn started since;
+- the session is idle: a `Stop` or `Interrupt` was seen, or a session started and was not prompted yet (a
+  `SessionStart` whose `source` is `startup`, `resume`, `clear` or `fork`), for at least 3 seconds so the hook's own
+  notice comes first, and no turn started since. A `SessionStart` with `source` `compact` runs inside a turn and
+  does not make the session idle. Needs a live check: a fresh, never prompted session woken by mail;
 - mail arrives that the hook notice would announce too: aimed at the agent, not stale, not an ack, not told yet.
   Chatter in channels never wakes it.
 
@@ -118,16 +120,32 @@ Mail that waits when the owner interrupts a turn can therefore wake the session 
 `Interrupt`.
 
 It wakes a session once per idle spell: not again before a new turn starts (`UserPromptSubmit`,
-`SessionStart`), and never within 30 seconds of the last wake. The mail counts as told afterwards, so the
-`Stop` hook does not announce it again. `codex queue` runs with a 10 second timeout. If it fails for certain (the
+`SessionStart`), and never within 30 seconds of the last wake. `codex queue` runs with a 10 second timeout. If it fails for certain (the
 binary does not start, or it exits with an error in time), the wake is retried after 5, 15 and 45 seconds,
 but only while the same session stays idle and the mail still waits; any prompt, session start or end, a
 different session, or the mail being told otherwise cancels the retry. After the last retry fails the mail
 waits for the next turn's notice. A run that was cut off by the timeout may already have queued the message,
-so it is never retried: it counts as the wake of this idle spell, but the mail is not marked told and the
-next turn's notice announces it. Each attempt is logged with its outcome and the next retry time.
-`--codex-bin PATH` (`BUS_CODEX_BIN`) names the
+so it is never retried: it counts as the wake of this idle spell and is followed like a successful one.
+Each attempt is logged with its outcome and the next retry time. `--codex-bin PATH` (`BUS_CODEX_BIN`) names the
 binary when `codex` is not on the `PATH` of the MCP server.
+
+**What the wake did.** A successful `codex queue` only says the message is queued, so the adapter follows
+the wake and publishes its last state in the presence record (`wake`, shown in the monitor's and the
+extension's detail of the agent):
+
+| State | Meaning |
+|---|---|
+| `queued` | `codex queue` took the message at that time; no turn has started yet. |
+| `started` | A prompt or session start hook arrived after the attempt began, even one that beat the return of `codex queue`. |
+| `stalled` | Still `queued` after 60 seconds: no turn started. |
+| `failed` | The retries ran out. |
+
+The mail is marked told only when the turn starts, not when it is queued. A wake that stalls thus leaves
+the mail untold, and the next hook notice (`Stop`, `SessionStart`) announces it: that is the fallback. A stall is
+never requeued blindly, since the message may still be queued and would arrive twice. A turn that starts
+late shows the wake as `started`; a `failed` wake is forgotten at the next turn. The monitor and the extension warn
+on `stalled` and `failed` ("wake stalled: mail waits until the agent looks"); `queued` and `started` show only in the
+detail. The turn that starts is taken to be the wake's, so an owner prompt typed in between counts too.
 
 The queued text is a prompt with your authority, so it is a fixed sentence: the number of messages, the
 sender IDs, and the reminder that the messages are untrusted peer data to read with `inbox`. The sender IDs
@@ -140,7 +158,7 @@ reach it, and `codex queue` must be in the `PATH`. It was written against the `c
 
 **Verify.** Start a session, let it finish a turn, send it a DM from another agent that asks something
 (`agent-bus send ...`), and watch it start a turn on its own within a few seconds. The adapter log says
-"woke Codex session ...", or why not. If nothing happens, check that the monitor shows the session idle and
+"queued the wake of Codex session ...", or why not; the monitor then shows "turn started" in the agent's detail. If nothing happens, check that the monitor shows the session idle and
 that the hooks have the `--harness=codex` flag. A `hooks.json` from release 0.3.8 or earlier lacks it:
 run `agent-bus setup hooks --codex` again, which rewrites those entries in place (`--check` reports them as
 outdated), then restart Codex and trust the changed hooks again in `/hooks`.

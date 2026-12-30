@@ -193,19 +193,20 @@ func (cmd *MCPCmd) Run(ctx context.Context, cli *CLI, session *adapter.Adapter) 
 	publisher := presence.NewPublisher(session, cli.PresenceHeartbeat, time.Now)
 	publisher.Log = logging.Infof("agent-bus: ")
 	publisher.Version = fmt.Sprintf("%s (%s)", version, commit)
-	publishing := make(chan struct{})
-	publishCtx, stopPublishing := context.WithCancel(ctx)
-	go func() { publisher.Run(publishCtx); close(publishing) }()
-	defer func() { stopPublishing(); <-publishing }()
 	var waker *codexwake.Waker
 	if cli.CodexWake {
 		if bin, err := exec.LookPath(cli.CodexBin); err != nil {
 			log.Warn().Msgf("agent-bus: --codex-wake is off: %v", err)
 		} else {
 			waker = &codexwake.Waker{Mail: session, Runner: codexwake.Exec, Bin: bin, Now: time.Now, Log: logging.Infof("agent-bus: ")}
+			publisher.Wake = waker.Wake
 			go waker.Run(ctx)
 		}
 	}
+	publishing := make(chan struct{})
+	publishCtx, stopPublishing := context.WithCancel(ctx)
+	go func() { publisher.Run(publishCtx); close(publishing) }()
+	defer func() { stopPublishing(); <-publishing }()
 	// A failure here only costs the end-of-turn check and the owner's view.
 	if stop, err := hook.Listen(hook.Dir(), hookSession{session, publisher, waker}); err != nil {
 		log.Warn().Msgf("agent-bus: no hook socket: %v", err)

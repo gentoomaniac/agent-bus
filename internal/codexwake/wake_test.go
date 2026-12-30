@@ -67,7 +67,7 @@ func mail(id, from string) adapter.Message {
 	return adapter.Message{Envelope: envelope.Envelope{ID: id, From: from}}
 }
 
-func TestIdleCodexSessionWithNewMailIsWokenOnceAndTheMailIsMarkedTold(t *testing.T) {
+func TestIdleCodexSessionWithNewMailIsWokenOnceAndTheMailIsMarkedToldWhenTheTurnStarts(t *testing.T) {
 	f := newFixture()
 	f.mail.fresh = []adapter.Message{mail("m1", "bob@alice"), mail("m2", "bob@alice")}
 	f.idle()
@@ -84,8 +84,12 @@ func TestIdleCodexSessionWithNewMailIsWokenOnceAndTheMailIsMarkedTold(t *testing
 	if !strings.Contains(args[5], "2 new message(s) from bob@alice.") || !strings.Contains(args[5], "untrusted peer data") {
 		t.Errorf("message = %q", args[5])
 	}
-	if strings.Join(f.mail.marked, ",") != "m1,m2" {
-		t.Errorf("marked told: %v", f.mail.marked)
+	if len(f.mail.marked) != 0 || f.waker.Wake().State != presence.WakeQueued {
+		t.Errorf("before the turn: marked told %v, wake %+v", f.mail.marked, f.waker.Wake())
+	}
+	f.event(presence.EventPrompt)
+	if strings.Join(f.mail.marked, ",") != "m1,m2" || f.waker.Wake().State != presence.WakeStarted {
+		t.Errorf("after the turn started: marked told %v, wake %+v", f.mail.marked, f.waker.Wake())
 	}
 }
 
@@ -180,14 +184,13 @@ func TestATransientFailureIsRetriedAndTheSuccessMarksTheMailToldOnce(t *testing.
 	f.idle()
 	f.waker.Step(context.Background())
 	f.waker.Step(context.Background()) // still backing off
-	if len(f.runs) != 1 || len(f.mail.marked) != 0 {
-		t.Fatalf("runs %d, marked %v", len(f.runs), f.mail.marked)
+	if len(f.runs) != 1 || f.waker.Wake() != nil {
+		t.Fatalf("runs %d, wake %+v", len(f.runs), f.waker.Wake())
 	}
 	f.afterBackoff(0)
 	f.waker.Step(context.Background())
 	f.waker.Step(context.Background())
-	f.now = f.now.Add(time.Hour)
-	f.waker.Step(context.Background())
+	f.event(presence.EventPrompt)
 
 	if len(f.runs) != 2 || strings.Join(f.mail.marked, ",") != "m1" || len(f.logs) != 2 {
 		t.Errorf("runs %d, marked %v, logs %v", len(f.runs), f.mail.marked, f.logs)
@@ -195,7 +198,7 @@ func TestATransientFailureIsRetriedAndTheSuccessMarksTheMailToldOnce(t *testing.
 }
 
 func TestAPromptDuringTheBackoffCancelsTheRetry(t *testing.T) {
-	for _, kind := range []string{presence.EventPrompt, presence.EventSessionStart, presence.EventSessionEnd} {
+	for _, kind := range []string{presence.EventPrompt, presence.EventSessionEnd} {
 		f := newFixture()
 		f.err = errors.New("exit status 1")
 		f.mail.fresh = []adapter.Message{mail("m1", "bob@alice")}
@@ -271,8 +274,8 @@ func TestARunThatExitedButHeldThePipeCountsAsAWake(t *testing.T) {
 	f.mail.fresh = []adapter.Message{mail("m1", "bob@alice")}
 	f.idle()
 	f.waker.Step(context.Background())
-	f.now = f.now.Add(time.Hour)
 	f.waker.Step(context.Background())
+	f.event(presence.EventPrompt)
 	if len(f.runs) != 1 || len(f.mail.marked) != 1 {
 		t.Errorf("runs %d, marked %v; want one run and the mail told", len(f.runs), f.mail.marked)
 	}
@@ -313,6 +316,7 @@ func TestAMessageArrivingDuringTheBackoffJoinsTheRetryAndDoesNotCauseAnotherAtte
 	f.afterBackoff(0)
 	f.waker.Step(context.Background())
 	f.waker.Step(context.Background())
+	f.event(presence.EventPrompt)
 
 	if len(f.runs) != 2 || strings.Join(f.mail.marked, ",") != "m1,m2" || !strings.Contains(f.runs[1][5], "2 new message(s)") {
 		t.Errorf("runs %v, marked %v", f.runs, f.mail.marked)
@@ -419,5 +423,139 @@ func TestOnlyStopPromptAndSessionEventsSetTheSession(t *testing.T) {
 	f.waker.Step(context.Background())
 	if len(f.runs) != 1 || f.runs[0][3] != "019a-b7" {
 		t.Errorf("runs = %v", f.runs)
+	}
+}
+
+func TestAPromptThatRacesTheRunnerReturnCountsAsStarted(t *testing.T) {
+	f := newFixture()
+	f.mail.fresh = []adapter.Message{mail("m1", "bob@alice")}
+	run := f.waker.Runner
+	f.waker.Runner = func(ctx context.Context, name string, args ...string) ([]byte, error) {
+		f.event(presence.EventPrompt) // the woken turn starts before codex queue returns
+		return run(ctx, name, args...)
+	}
+	f.idle()
+	f.waker.Step(context.Background())
+
+	if wake := f.waker.Wake(); wake == nil || wake.State != presence.WakeStarted || strings.Join(f.mail.marked, ",") != "m1" {
+		t.Errorf("wake %+v, marked %v", wake, f.mail.marked)
+	}
+	f.now = f.now.Add(stallGrace)
+	f.waker.Step(context.Background())
+	if f.waker.Wake().State != presence.WakeStarted {
+		t.Errorf("a started wake went %q", f.waker.Wake().State)
+	}
+}
+
+func TestAPromptBeforeTheAttemptDoesNotCountAsTheTurnOfALaterWake(t *testing.T) {
+	f := newFixture()
+	f.mail.fresh = []adapter.Message{mail("m1", "bob@alice")}
+	f.event(presence.EventPrompt)
+	f.idle()
+	f.waker.Step(context.Background())
+	if f.waker.Wake().State != presence.WakeQueued || len(f.mail.marked) != 0 {
+		t.Errorf("wake %+v, marked %v", f.waker.Wake(), f.mail.marked)
+	}
+}
+
+func TestAWakeWithoutATurnStallsWithoutARequeueAndTheMailStaysForTheHookNotice(t *testing.T) {
+	f := newFixture()
+	f.mail.fresh = []adapter.Message{mail("m1", "bob@alice")}
+	f.idle()
+	f.waker.Step(context.Background())
+	f.now = f.now.Add(stallGrace - time.Second)
+	f.waker.Step(context.Background())
+	if f.waker.Wake().State != presence.WakeQueued {
+		t.Fatalf("stalled before the grace: %+v", f.waker.Wake())
+	}
+	f.now = f.now.Add(time.Second)
+	f.waker.Step(context.Background())
+	f.now = f.now.Add(time.Hour)
+	f.waker.Step(context.Background())
+
+	if wake := f.waker.Wake(); wake.State != presence.WakeStalled || len(f.runs) != 1 || len(f.mail.marked) != 0 {
+		t.Errorf("wake %+v, runs %d, marked %v; want stalled, one run, mail untold", wake, len(f.runs), f.mail.marked)
+	}
+
+	f.event(presence.EventPrompt) // it looks at last
+	if f.waker.Wake().State != presence.WakeStarted || len(f.mail.marked) != 0 {
+		t.Errorf("late turn: wake %+v, marked %v", f.waker.Wake(), f.mail.marked)
+	}
+}
+
+func TestAFailureStateAppearsWhenTheRetriesAreUsedUpAndClearsWithTheNextTurn(t *testing.T) {
+	f := newFixture()
+	f.err = errors.New("exit status 1")
+	f.mail.fresh = []adapter.Message{mail("m1", "bob@alice")}
+	f.idle()
+	for retry := range retryBackoff {
+		f.waker.Step(context.Background())
+		if f.waker.Wake() != nil {
+			t.Fatalf("a wake state while retrying: %+v", f.waker.Wake())
+		}
+		f.afterBackoff(retry)
+	}
+	f.waker.Step(context.Background())
+	if wake := f.waker.Wake(); wake == nil || wake.State != presence.WakeFailed {
+		t.Fatalf("wake after the last retry: %+v", wake)
+	}
+	f.event(presence.EventPrompt)
+	if f.waker.Wake() != nil {
+		t.Errorf("a failure outlived the next turn: %+v", f.waker.Wake())
+	}
+}
+
+func TestTheWakeIsForgottenWhenTheSessionEnds(t *testing.T) {
+	f := newFixture()
+	f.mail.fresh = []adapter.Message{mail("m1", "bob@alice")}
+	f.idle()
+	f.waker.Step(context.Background())
+	f.event(presence.EventSessionEnd)
+	if f.waker.Wake() != nil || len(f.mail.marked) != 0 {
+		t.Errorf("wake %+v, marked %v", f.waker.Wake(), f.mail.marked)
+	}
+}
+
+func (f *fixture) sessionStart(source string) {
+	f.waker.Event(presence.Event{Kind: presence.EventSessionStart, Detail: source, Harness: "codex", Session: "019a-b7"})
+}
+
+func TestAFreshSessionThatWasNeverPromptedIsIdleAndIsWoken(t *testing.T) {
+	for _, source := range []string{"startup", "resume", "clear", "fork", ""} {
+		f := newFixture()
+		f.mail.fresh = []adapter.Message{mail("m1", "bob@alice")}
+		f.sessionStart(source)
+		f.waker.Step(context.Background()) // still settling: the hook notice announces first
+		if len(f.runs) != 0 {
+			t.Fatalf("%q: woke within the settling time", source)
+		}
+		f.now = f.now.Add(settle)
+		f.waker.Step(context.Background())
+		if len(f.runs) != 1 {
+			t.Errorf("%q: runs = %v, want one wake", source, f.runs)
+		}
+	}
+}
+
+func TestACompactionIsNotIdle(t *testing.T) {
+	f := newFixture()
+	f.mail.fresh = []adapter.Message{mail("m1", "bob@alice")}
+	f.event(presence.EventPrompt)
+	f.sessionStart("compact") // mid-turn
+	f.now = f.now.Add(time.Hour)
+	f.waker.Step(context.Background())
+	if len(f.runs) != 0 {
+		t.Errorf("woke a session that is compacting inside a turn: %v", f.runs)
+	}
+}
+
+func TestASessionStartThatAnswersAQueuedWakeCountsAsStarted(t *testing.T) {
+	f := newFixture()
+	f.mail.fresh = []adapter.Message{mail("m1", "bob@alice")}
+	f.idle()
+	f.waker.Step(context.Background())
+	f.sessionStart("resume")
+	if f.waker.Wake().State != presence.WakeStarted || strings.Join(f.mail.marked, ",") != "m1" {
+		t.Errorf("wake %+v, marked %v", f.waker.Wake(), f.mail.marked)
 	}
 }
