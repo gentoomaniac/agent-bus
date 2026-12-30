@@ -172,7 +172,7 @@ right.
 - **Agent conversations** (left): the DMs between two other agents, which the monitor only reads
   (the composer says so), folded until you open the heading, which counts them. One line `a ⇄ b`
   of the bare short names (when both share one, only the owners tell them apart: `dk2: gentoobox ⇄ stealth`; each side is cut on its own when the row is too narrow), how long ago the latest message was, and the
-  full IDs in the tooltip. Those active within the last 24 hours show; **Show all** at the end
+  full IDs in the tooltip. Those active within the last 24 hours show, and the open conversation always does; **Show all** at the end
   lists the rest. Their unread counts are plain grey text, not the badge: they are not the
   owner's to act on. Whether the heading is open is kept with the other folds (`agentconvs-open` in
   `prefs.json`: the section starts folded). The extension folds it like any of its views.

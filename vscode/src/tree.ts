@@ -48,12 +48,16 @@ export class AgentMessengerTree implements vscode.TreeDataProvider<Node> {
   private readonly emitter = new vscode.EventEmitter<void>();
   readonly onDidChangeTreeData = this.emitter.event;
   private showingAllConversations = false;
+  private ambiguous = new Set<string>(); // short names of more than one known agent, as of the last change
 
   constructor(
     private readonly session: Session,
     private readonly section: Section,
   ) {
-    session.onDidChange(() => this.emitter.fire());
+    session.onDidChange(() => {
+      this.ambiguous = ambiguousNames(this.model.agents.map((agent) => agent.id));
+      this.emitter.fire();
+    });
   }
 
   private get model() {
@@ -138,13 +142,12 @@ export class AgentMessengerTree implements vscode.TreeDataProvider<Node> {
   // other agents: "a ⇄ b" and how long ago it was active, with the unread count as plain text.
   // Both keep the full IDs in the tooltip.
   private directItem(item: vscode.TreeItem, channel: Channel, unread: number, subscribed: boolean): void {
-    const ambiguous = ambiguousNames(this.model.agents.map((agent) => agent.id));
     const { self } = this.model;
     const bell = subscribed ? "🔔" : "";
     if (isOwnDirect(channel, self)) {
       const other = otherAgent(channel, self);
       item.label = shortName(other);
-      item.description = [ambiguous.has(shortName(other)) ? "· " + ownerOf(other) : "", unread > 0 ? String(unread) : "", bell].filter(Boolean).join(" ") || undefined;
+      item.description = [this.ambiguous.has(shortName(other)) ? "· " + ownerOf(other) : "", unread > 0 ? String(unread) : "", bell].filter(Boolean).join(" ") || undefined;
       item.tooltip = other;
       item.iconPath = stateIcon(this.model.presence.get(other)?.state ?? "offline");
       return;

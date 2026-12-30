@@ -23,6 +23,7 @@ test("splitDirects separates own and agent DMs, newest first, and cuts the agent
   const channels = [
     dm("monitor@alice", "old@x", hoursAgo(50)),
     dm("a@x", "b@x", hoursAgo(23)),
+    dm("z@x", "y@x", hoursAgo(24)), // exactly 24 hours: no longer recent
     dm("monitor@alice", "new@x", hoursAgo(1)),
     dm("c@x", "d@x", hoursAgo(25)),
     dm("e@x", "f@x", hoursAgo(2)),
@@ -31,7 +32,7 @@ test("splitDirects separates own and agent DMs, newest first, and cuts the agent
   ];
   const result = splitDirects(channels, "monitor@alice", NOW);
   assert.deepEqual(result.own.map((c) => c.id), ["dm:monitor@alice:new@x", "dm:monitor@alice:old@x"]);
-  assert.deepEqual(result.agents.map((c) => c.id), ["dm:e@x:f@x", "dm:a@x:b@x", "dm:c@x:d@x", "dm:g@x:h@x"]);
+  assert.deepEqual(result.agents.map((c) => c.id), ["dm:e@x:f@x", "dm:a@x:b@x", "dm:y@x:z@x", "dm:c@x:d@x", "dm:g@x:h@x"]);
   assert.deepEqual(result.recentAgents.map((c) => c.id), ["dm:e@x:f@x", "dm:a@x:b@x"]);
   assert.equal(RECENT_CONVERSATION_MS, 86_400_000);
 });
