@@ -559,3 +559,73 @@ func TestASessionStartThatAnswersAQueuedWakeCountsAsStarted(t *testing.T) {
 		t.Errorf("wake %+v, marked %v", f.waker.Wake(), f.mail.marked)
 	}
 }
+
+// cutOff makes the codex run end by its context, as if the command was killed. before runs inside
+// the run.
+func (f *fixture) cutOff(before func()) context.Context {
+	ctx, cancel := context.WithCancel(context.Background())
+	f.waker.Runner = func(context.Context, string, ...string) ([]byte, error) {
+		f.runs = append(f.runs, nil)
+		if before != nil {
+			before()
+		}
+		cancel()
+		return nil, errors.New("signal: killed")
+	}
+	return ctx
+}
+
+func TestAPromptAfterACutOffRunDoesNotMarkTheMailTold(t *testing.T) {
+	f := newFixture()
+	f.mail.fresh = []adapter.Message{mail("m1", "bob@alice")}
+	ctx := f.cutOff(nil)
+	f.idle()
+	f.waker.Step(ctx)
+	if f.waker.Wake().State != presence.WakeQueued {
+		t.Fatalf("a cut-off run is shown as %+v", f.waker.Wake())
+	}
+	f.event(presence.EventPrompt)
+	if len(f.mail.marked) != 0 {
+		t.Errorf("mail marked told after a cut-off run: %v", f.mail.marked)
+	}
+}
+
+func TestAPromptDuringACutOffRunDoesNotMarkTheMailTold(t *testing.T) {
+	f := newFixture()
+	f.mail.fresh = []adapter.Message{mail("m1", "bob@alice")}
+	ctx := f.cutOff(func() { f.event(presence.EventPrompt) })
+	f.idle()
+	f.waker.Step(ctx)
+	if len(f.mail.marked) != 0 {
+		t.Errorf("mail marked told after a cut-off run: %v", f.mail.marked)
+	}
+}
+
+func TestAStopAfterAQueuedWakeShowsTheTurnRanAndAllowsTheNextWake(t *testing.T) {
+	f := newFixture()
+	f.mail.fresh = []adapter.Message{mail("m1", "bob@alice")}
+	f.idle()
+	f.waker.Step(context.Background())
+	f.idle() // Codex fired no prompt hook, but the turn ended
+	if f.waker.Wake().State != presence.WakeStarted || strings.Join(f.mail.marked, ",") != "m1" {
+		t.Fatalf("wake %+v, marked %v", f.waker.Wake(), f.mail.marked)
+	}
+	f.now = f.now.Add(minGap)
+	f.mail.fresh = []adapter.Message{mail("m2", "bob@alice")}
+	f.waker.Step(context.Background())
+	if len(f.runs) != 2 {
+		t.Errorf("no wake for the next mail after the turn ended: %d runs", len(f.runs))
+	}
+}
+
+func TestAStopAfterACutOffRunIsNoEvidenceOfATurn(t *testing.T) {
+	f := newFixture()
+	f.mail.fresh = []adapter.Message{mail("m1", "bob@alice")}
+	ctx := f.cutOff(nil)
+	f.idle()
+	f.waker.Step(ctx)
+	f.idle()
+	if f.waker.Wake().State != presence.WakeQueued || len(f.mail.marked) != 0 {
+		t.Errorf("wake %+v, marked %v", f.waker.Wake(), f.mail.marked)
+	}
+}

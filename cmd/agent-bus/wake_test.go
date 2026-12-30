@@ -37,3 +37,19 @@ func TestHookSessionEventsReachTheWaker(t *testing.T) {
 	// Without a waker the event still reaches presence and nothing panics.
 	hookSession{Publisher: presence.NewPublisher(nil, time.Minute, func() time.Time { return now })}.Event(presence.Event{Kind: presence.EventStop})
 }
+
+func TestTheWakerIsStartedOnlyWithCodexWakeAndItsStateIsPublished(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	publisher := presence.NewPublisher(nil, time.Minute, time.Now)
+
+	if startWaker(ctx, &CLI{CodexBin: "true"}, nil, publisher) != nil || publisher.Wake != nil {
+		t.Error("a waker without --codex-wake")
+	}
+	if startWaker(ctx, &CLI{CodexWake: true, CodexBin: "agent-bus-no-such-codex"}, nil, publisher) != nil || publisher.Wake != nil {
+		t.Error("a waker without a codex binary")
+	}
+	if startWaker(ctx, &CLI{CodexWake: true, CodexBin: "true"}, nil, publisher) == nil || publisher.Wake == nil {
+		t.Error("the waker's state is not published")
+	}
+}

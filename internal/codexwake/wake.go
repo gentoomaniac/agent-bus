@@ -82,9 +82,8 @@ type Waker struct {
 	// generation changes whenever a pending retry is cancelled, so an attempt still running then
 	// does not schedule one.
 	generation int
-	// attempting is set while a codex run is under way; turnStartedMeanwhile is set when a prompt
-	// or session start arrives in that time, which can be before the runner has returned.
-	attempting           bool
+	// turnStartedMeanwhile is set when a prompt or session start arrives while a codex run is under
+	// way, which can be before the runner has returned. Each attempt clears it when it starts.
 	turnStartedMeanwhile bool
 	// wake is the last wake's outcome, for the presence record; queuedIDs are the mail it announced,
 	// marked told only once the turn has started.
@@ -108,20 +107,28 @@ func (waker *Waker) setWake(state string) {
 	waker.wake = &presence.Wake{State: state, At: waker.Now()}
 }
 
+// markQueuedTold marks the mail of a queued wake told. A wake that was cut off has none: it may
+// have queued nothing, and mail marked told would then be announced by no hook. The caller holds mu.
+func (waker *Waker) markQueuedTold() {
+	if len(waker.queuedIDs) > 0 {
+		waker.Mail.MarkNotified(waker.queuedIDs)
+	}
+	waker.queuedIDs = nil
+}
+
 // turnStarted follows a prompt or a session start. A queued wake has worked: its mail is told now,
 // not before, so that a wake that never starts a turn leaves the mail to the next hook notice. A
 // stalled wake that starts late is shown as started; a failed one is forgotten, as the agent has
 // looked since. The caller holds mu.
 func (waker *Waker) turnStarted() {
-	waker.turnStartedMeanwhile = waker.attempting
+	waker.turnStartedMeanwhile = true
 	if waker.wake == nil {
 		return
 	}
 	switch waker.wake.State {
 	case presence.WakeQueued:
 		waker.setWake(presence.WakeStarted)
-		waker.Mail.MarkNotified(waker.queuedIDs)
-		waker.queuedIDs = nil
+		waker.markQueuedTold()
 	case presence.WakeStalled:
 		waker.setWake(presence.WakeStarted)
 	case presence.WakeFailed:
@@ -150,6 +157,13 @@ func (waker *Waker) Event(event presence.Event) {
 		if event.Session != waker.session {
 			waker.cancelRetry()
 			waker.wake, waker.queuedIDs = nil, nil
+		}
+		// Codex may fire no prompt hook for a queued turn: the end of the turn then shows that it
+		// ran. A cut-off wake has no queued mail and gives no such evidence.
+		if waker.wake != nil && waker.wake.State == presence.WakeQueued && len(waker.queuedIDs) > 0 {
+			waker.setWake(presence.WakeStarted)
+			waker.markQueuedTold()
+			waker.woken = false
 		}
 		waker.session, waker.idle, waker.idleSince = event.Session, true, waker.Now()
 	case presence.EventPrompt:
@@ -238,7 +252,7 @@ func (waker *Waker) Step(ctx context.Context) {
 		return
 	}
 	waker.lastWake = now
-	waker.attempting, waker.turnStartedMeanwhile = true, false
+	waker.turnStartedMeanwhile = false
 	session, generation, attempt := waker.session, waker.generation, waker.failures+1
 	waker.mu.Unlock()
 
@@ -254,18 +268,23 @@ func (waker *Waker) Step(ctx context.Context) {
 
 	output := strings.TrimSpace(string(out))
 	waker.mu.Lock()
-	waker.attempting = false
 	current := generation == waker.generation
 	if err == nil || cutOff {
-		ids := make([]string, len(fresh))
-		for i, message := range fresh {
-			ids[i] = message.Envelope.ID
+		// Only a command that ended well certainly queued the message; a cut-off one is shown but
+		// leaves the mail untold, whatever follows.
+		var ids []string
+		if err == nil {
+			for _, message := range fresh {
+				ids = append(ids, message.Envelope.ID)
+			}
 		}
 		switch {
 		case waker.turnStartedMeanwhile:
 			// The turn's prompt hook beat the runner's return: the wake has worked already.
 			waker.setWake(presence.WakeStarted)
-			waker.Mail.MarkNotified(ids)
+			if len(ids) > 0 {
+				waker.Mail.MarkNotified(ids)
+			}
 		case current:
 			waker.woken, waker.failures = true, 0
 			waker.setWake(presence.WakeQueued)

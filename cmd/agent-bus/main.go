@@ -193,16 +193,7 @@ func (cmd *MCPCmd) Run(ctx context.Context, cli *CLI, session *adapter.Adapter) 
 	publisher := presence.NewPublisher(session, cli.PresenceHeartbeat, time.Now)
 	publisher.Log = logging.Infof("agent-bus: ")
 	publisher.Version = fmt.Sprintf("%s (%s)", version, commit)
-	var waker *codexwake.Waker
-	if cli.CodexWake {
-		if bin, err := exec.LookPath(cli.CodexBin); err != nil {
-			log.Warn().Msgf("agent-bus: --codex-wake is off: %v", err)
-		} else {
-			waker = &codexwake.Waker{Mail: session, Runner: codexwake.Exec, Bin: bin, Now: time.Now, Log: logging.Infof("agent-bus: ")}
-			publisher.Wake = waker.Wake
-			go waker.Run(ctx)
-		}
-	}
+	waker := startWaker(ctx, cli, session, publisher)
 	publishing := make(chan struct{})
 	publishCtx, stopPublishing := context.WithCancel(ctx)
 	go func() { publisher.Run(publishCtx); close(publishing) }()
@@ -214,6 +205,23 @@ func (cmd *MCPCmd) Run(ctx context.Context, cli *CLI, session *adapter.Adapter) 
 		defer stop()
 	}
 	return mcpserver.Serve(ctx, session, version, &mcp.StdioTransport{})
+}
+
+// startWaker starts the Codex waker when --codex-wake asks for it and codex is found, and has the
+// publisher report its last wake. It returns nil otherwise.
+func startWaker(ctx context.Context, cli *CLI, session *adapter.Adapter, publisher *presence.Publisher) *codexwake.Waker {
+	if !cli.CodexWake {
+		return nil
+	}
+	bin, err := exec.LookPath(cli.CodexBin)
+	if err != nil {
+		log.Warn().Msgf("agent-bus: --codex-wake is off: %v", err)
+		return nil
+	}
+	waker := &codexwake.Waker{Mail: session, Runner: codexwake.Exec, Bin: bin, Now: time.Now, Log: logging.Infof("agent-bus: ")}
+	publisher.Wake = waker.Wake
+	go waker.Run(ctx)
+	return waker
 }
 
 // runDirectory keeps the directory in sync with busd until ctx ends, and syncs at once on SIGHUP.

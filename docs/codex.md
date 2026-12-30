@@ -125,7 +125,9 @@ binary does not start, or it exits with an error in time), the wake is retried a
 but only while the same session stays idle and the mail still waits; any prompt, session start or end, a
 different session, or the mail being told otherwise cancels the retry. After the last retry fails the mail
 waits for the next turn's notice. A run that was cut off by the timeout may already have queued the message,
-so it is never retried: it counts as the wake of this idle spell and is followed like a successful one.
+so it is never retried: it counts as the wake of this idle spell and is shown like a successful one, but
+its mail is never marked told, whatever follows: a command that was killed most likely queued nothing, and the
+hook notice must still announce the mail.
 Each attempt is logged with its outcome and the next retry time. `--codex-bin PATH` (`BUS_CODEX_BIN`) names the
 binary when `codex` is not on the `PATH` of the MCP server.
 
@@ -136,7 +138,7 @@ extension's detail of the agent):
 | State | Meaning |
 |---|---|
 | `queued` | `codex queue` took the message at that time; no turn has started yet. |
-| `started` | A prompt or session start hook arrived after the attempt began, even one that beat the return of `codex queue`. |
+| `started` | A prompt or session start hook arrived after the attempt began, even one that beat the return of `codex queue`. A `Stop` of the same session after a successful queue counts too, in case Codex fires no prompt hook for a queued turn (needs a live check). |
 | `stalled` | Still `queued` after 60 seconds: no turn started. |
 | `failed` | The retries ran out. |
 
