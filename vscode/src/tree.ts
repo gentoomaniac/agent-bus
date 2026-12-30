@@ -1,7 +1,8 @@
 import * as vscode from "vscode";
 import { categorize, describeChannel } from "./channels";
 import { ambiguousNames, conversationSides, isOwnDirect, otherAgent, splitDirects } from "./conversations";
-import { byOwner, dmAgents, groupBy, ownerOf, shortName } from "./names";
+import { isOffline, visibleAgents } from "./agentList";
+import { dmAgents, groupBy, ownerOf, shortName } from "./names";
 import { ago, contextLong, contextShort, describePresence, noHooksLong, recentActivity, wakeDetail, wakeWarning } from "./presence";
 import { Session } from "./session";
 import { shortTime } from "./time";
@@ -30,11 +31,10 @@ function stateIcon(state: string): vscode.ThemeIcon {
   return new vscode.ThemeIcon("circle-outline", color("disabledForeground"));
 }
 
-// Agents and DMs sit in a folding group per owner, by their short names; the tooltips keep the full
-// IDs. A group's id is what the monitor's prefs keep when it is folded.
+// Agents sit in a folding group per owner, by their short names; the tooltips keep the full IDs. A
+// group's id is what the monitor's prefs keep when it is folded. `agents` come in visibleAgents order.
 function agentGroups(agents: Agent[]): Node[] {
-  const sorted = [...agents].sort((a, b) => byOwner(a.id, b.id));
-  return groupBy(sorted, (agent) => ownerOf(agent.id)).map(({ key, items }) => ({
+  return groupBy(agents, (agent) => ownerOf(agent.id)).map(({ key, items }) => ({
     kind: "group", id: "agents@" + key, label: key || "(no owner)", children: items.map((agent): Node => ({ kind: "agent", agent })),
   }));
 }
@@ -67,13 +67,22 @@ export class AgentMessengerTree implements vscode.TreeDataProvider<Node> {
   getChildren(node?: Node): Node[] {
     if (node?.kind === "agent") return this.agentChildren(node.agent);
     if (node) return node.kind === "group" ? node.children : [];
-    const { channels, agents } = this.model;
+    const { channels } = this.model;
     const categories = categorize(channels, this.session.prefs.favourites);
     const channelNodes = (list: Channel[]): Node[] => list.map((channel) => ({ kind: "channel", channel }));
     if (this.section === "favourites") return channelNodes(categories.favourites);
     if (this.section === "channels") return channelNodes(categories.channels);
     if (this.section === "dms" || this.section === "agentConversations") return this.conversationNodes(categories.directMessages);
-    return agentGroups(agents.filter((agent) => agent.id !== this.model.self));
+    return agentGroups(this.listedAgents().shown);
+  }
+
+  // The Agents list: the registry but the monitor's own agent, without the offline ones unless
+  // the setting shows them. `hiddenOffline` is how many it left out.
+  listedAgents(): { shown: Agent[]; hiddenOffline: number } {
+    const showOffline = vscode.workspace.getConfiguration("agentMessenger").get<boolean>("showOfflineAgents", false);
+    const byId = new Map(this.model.agents.filter((agent) => agent.id !== this.model.self).map((agent) => [agent.id, agent]));
+    const { shown, hiddenOffline } = visibleAgents([...byId.keys()], (id) => isOffline(this.model.presence.get(id)?.state), showOffline);
+    return { shown: shown.map((id) => byId.get(id)!), hiddenOffline };
   }
 
   // The monitor's own DMs under Direct Messages; under Agent Conversations those of other agents
@@ -83,6 +92,10 @@ export class AgentMessengerTree implements vscode.TreeDataProvider<Node> {
     if (this.section === "dms") return conversations.own.map((channel): Node => ({ kind: "channel", channel }));
     const shown = (this.showingAllConversations ? conversations.agents : conversations.recentAgents).map((channel): Node => ({ kind: "channel", channel }));
     return conversations.agents.length > conversations.recentAgents.length ? [...shown, { kind: "showAll" }] : shown;
+  }
+
+  refresh(): void {
+    this.emitter.fire();
   }
 
   toggleShowAll(): void {

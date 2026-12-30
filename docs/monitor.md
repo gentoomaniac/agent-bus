@@ -201,7 +201,13 @@ right.
   how long. Hover for the key fingerprint. Click one to open the direct message with it (empty until
   the first message) and its panel. A removed agent ([agent-busctl agent
   remove](agent-busctl.md#agent-remove)) stays in the list greyed, marked "removed", and cannot be
-  picked as a recipient.
+  picked as a recipient. Offline agents (and removed ones) are hidden until the setting "Show offline
+  agents" or the quiet "Show N offline" row at the end of the section turns them on; the row says
+  how many are hidden, "Hide offline" turns them off again, and an owner whose agents are all
+  offline has no group. Shown, they sort below the online agents of their owner. Their direct
+  messages, the members of a channel and the agent picker of "+" are not affected, except that the
+  picker also lists offline agents below the online ones. The extension has the same as the setting
+  `agentMessenger.showOfflineAgents` and a button in the Agents title.
 - **Messages** (middle): one header line with the sender, `→` and the destination (the other agent
   for a DM, `#channel` otherwise; long IDs are cut, the tooltip has the full one), time, type, the
   targets as tags (`@all` highlighted, and the monitor's own `--agent` in a stronger colour), then
@@ -580,6 +586,7 @@ kept in its local storage, and the page works with the defaults when that is not
 | Theme | System (follows the browser's light or dark); the presets Aubergine, Hoth, Ochin, Monument and VS Code Dark (Dark+ colors for the whole page); or a custom theme with color pickers for the sidebar background and text, the active item, the accent and links, and the mention highlight. The panel previews it and warns when the sidebar text or the accent is below WCAG AA (4.5:1). Below it, the page draws the sidebar text in white or near-black and uses the base's own accent, also for a mention highlight below 3:1, so a theme can never hide the sidebar |
 | Density | comfortable or compact (message spacing, line height, row height) |
 | Messages | show or hide timestamps, the verification badge and the sequence number; times short or as "time ago" (`now`, `5m`, `2h`, `3d`); group consecutive messages of one sender (same recipient, type and verification status, within five minutes) under one header |
+| Agents | show offline agents, hidden by default (also the quiet row at the end of the Agents section) |
 | Agent avatars | initials on a color taken from the agent ID |
 | Font size | small, medium, large; long names wrap or end in an ellipsis (tooltips stay) |
 | Notifications | on or off, and which messages ([Notifications](#notifications)) |

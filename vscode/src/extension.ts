@@ -24,8 +24,13 @@ export function activate(context: vscode.ExtensionContext): void {
   });
   const channelsView = views.find(({ section }) => section === "channels")!.view;
   const conversations = views.find(({ section }) => section === "agentConversations")!.tree;
-  // The "+" of Direct Messages needs an agent to send as.
+  const { tree: agentsTree, view: agentsView } = views.find(({ section }) => section === "agents")!;
+  const showOfflineAgents = () => vscode.workspace.getConfiguration("agentMessenger").get<boolean>("showOfflineAgents", false);
+  // The "+" of Direct Messages needs an agent to send as; the Agents toggle shows the opposite of the setting.
   const updateViews = () => {
+    const { hiddenOffline } = agentsTree.listedAgents();
+    agentsView.description = hiddenOffline > 0 ? `${hiddenOffline} offline hidden` : undefined;
+    void vscode.commands.executeCommand("setContext", "agentMessenger.offlineAgentsShown", showOfflineAgents());
     void vscode.commands.executeCommand("setContext", "agentMessenger.hasFavourites", session.prefs.favourites.size > 0);
     void vscode.commands.executeCommand("setContext", "agentMessenger.canSend", session.model.status?.can_send === true);
   };
@@ -54,14 +59,24 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("agentMessenger.createChannel", () => createChannel(session, chats)),
     vscode.commands.registerCommand("agentMessenger.newDirectMessage", () => newDirectMessage(session, chats)),
     vscode.commands.registerCommand("agentMessenger.showAllConversations", () => conversations.toggleShowAll()),
+    vscode.commands.registerCommand("agentMessenger.showOfflineAgents", () => setShowOfflineAgents(true)),
+    vscode.commands.registerCommand("agentMessenger.hideOfflineAgents", () => setShowOfflineAgents(false)),
     vscode.commands.registerCommand("agentMessenger.checkForUpdates", () => updates.check(true)),
     vscode.commands.registerCommand("agentMessenger.logout", () => session.logout()),
     vscode.workspace.onDidChangeConfiguration((change) => {
       if (change.affectsConfiguration("agentMessenger.url")) void session.start();
+      if (change.affectsConfiguration("agentMessenger.showOfflineAgents")) {
+        agentsTree.refresh();
+        updateViews();
+      }
     }),
   );
   void session.start();
   updates.start();
+}
+
+function setShowOfflineAgents(show: boolean): void {
+  void vscode.workspace.getConfiguration("agentMessenger").update("showOfflineAgents", show, vscode.ConfigurationTarget.Global);
 }
 
 function setFavourite(session: Session, node: Node, favourite: boolean): void {

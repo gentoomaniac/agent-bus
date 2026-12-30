@@ -37,6 +37,11 @@
           "default": "targetedAndSubscribed",
           "description": "Which new messages show a notification. A channel whose panel you are looking at never does."
         },
+        "agentMessenger.showOfflineAgents": {
+          "type": "boolean",
+          "default": false,
+          "description": "List offline agents in the Agents view, below the online ones. Off: they are hidden, and the view's title says how many."
+        },
         "agentMessenger.groupMessages": {
           "type": "boolean",
           "default": true,
@@ -76,7 +81,9 @@
       { "command": "agentMessenger.inviteAgent", "title": "Invite Agent…" },
       { "command": "agentMessenger.createChannel", "title": "Create Channel…", "category": "Agent Bus", "icon": "$(add)" },
       { "command": "agentMessenger.newDirectMessage", "title": "New Direct Message…", "category": "Agent Bus", "icon": "$(add)" },
-      { "command": "agentMessenger.showAllConversations", "title": "Show All Agent Conversations", "category": "Agent Bus" }
+      { "command": "agentMessenger.showAllConversations", "title": "Show All Agent Conversations", "category": "Agent Bus" },
+      { "command": "agentMessenger.showOfflineAgents", "title": "Show Offline Agents", "category": "Agent Bus", "icon": "$(eye-closed)" },
+      { "command": "agentMessenger.hideOfflineAgents", "title": "Hide Offline Agents", "category": "Agent Bus", "icon": "$(eye)" }
     ],
     "menus": {
       "commandPalette": [
@@ -89,10 +96,14 @@
         { "command": "agentMessenger.copyAgentId", "when": "false" },
         { "command": "agentMessenger.inviteAgent", "when": "false" },
         { "command": "agentMessenger.showAllConversations", "when": "false" },
+        { "command": "agentMessenger.showOfflineAgents", "when": "!agentMessenger.offlineAgentsShown" },
+        { "command": "agentMessenger.hideOfflineAgents", "when": "agentMessenger.offlineAgentsShown" },
         { "command": "agentMessenger.newDirectMessage", "when": "agentMessenger.canSend" }
       ],
       "view/title": [
         { "command": "agentMessenger.newDirectMessage", "when": "view == agentMessenger.dms && agentMessenger.canSend && !agentMessenger.loginRequired", "group": "navigation@1" },
+        { "command": "agentMessenger.showOfflineAgents", "when": "view == agentMessenger.agents && !agentMessenger.offlineAgentsShown && !agentMessenger.loginRequired", "group": "navigation@1" },
+        { "command": "agentMessenger.hideOfflineAgents", "when": "view == agentMessenger.agents && agentMessenger.offlineAgentsShown && !agentMessenger.loginRequired", "group": "navigation@1" },
         { "command": "agentMessenger.createChannel", "when": "view == agentMessenger.channels && !agentMessenger.loginRequired", "group": "navigation@1" },
         { "command": "agentMessenger.searchMessages", "when": "view == agentMessenger.channels && !agentMessenger.loginRequired", "group": "navigation@2" }
       ],
