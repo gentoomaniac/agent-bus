@@ -37,6 +37,15 @@ export function displayName(agentId: string, ambiguous: ReadonlySet<string>): st
   return ambiguous.has(shortName(agentId)) ? `${shortName(agentId)} · ${ownerOf(agentId)}` : shortName(agentId);
 }
 
+// How an agent conversation reads: the bare short names, "dk2 ⇄ dk2-worker". When both sides share
+// a short name only their owners tell them apart: "dk2: gentoobox ⇄ stealth". `prefix` is the
+// shared name and its colon, empty otherwise.
+export function conversationSides(agentIds: string[]): { prefix: string; sides: string[] } {
+  const [first, second] = agentIds;
+  if (agentIds.length === 2 && shortName(first) === shortName(second)) return { prefix: shortName(first) + ": ", sides: agentIds.map(ownerOf) };
+  return { prefix: "", sides: agentIds.map(shortName) };
+}
+
 export interface Conversations {
   own: Channel[]; // newest first
   agents: Channel[]; // newest first

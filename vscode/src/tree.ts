@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { categorize, describeChannel } from "./channels";
-import { ambiguousNames, displayName, isOwnDirect, otherAgent, splitDirects } from "./conversations";
+import { ambiguousNames, conversationSides, isOwnDirect, otherAgent, splitDirects } from "./conversations";
 import { byOwner, dmAgents, groupBy, ownerOf, shortName } from "./names";
 import { ago, contextLong, contextShort, describePresence, noHooksLong, recentActivity } from "./presence";
 import { Session } from "./session";
@@ -151,7 +151,8 @@ export class AgentMessengerTree implements vscode.TreeDataProvider<Node> {
     }
     const agents = dmAgents(channel);
     const since = shortTime(channel.last_time ?? "", new Date(), true);
-    item.label = agents.map((id) => displayName(id, ambiguous)).join(" ⇄ ");
+    const { prefix, sides } = conversationSides(agents);
+    item.label = prefix + sides.join(" ⇄ ");
     item.description = [since && "· " + since, unread > 0 ? `${unread} unread` : "", bell].filter(Boolean).join(" ") || undefined;
     item.tooltip = agents.join(" ⇄ ");
     item.iconPath = undefined;

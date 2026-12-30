@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ambiguousNames, byActivity, displayName, isOwnDirect, otherAgent, RECENT_CONVERSATION_MS, splitDirects } from "../conversations";
+import { ambiguousNames, byActivity, conversationSides, displayName, isOwnDirect, otherAgent, RECENT_CONVERSATION_MS, splitDirects } from "../conversations";
 import { Channel } from "../types";
 
 const dm = (a: string, b: string, lastTime?: string, extra: Partial<Channel> = {}): Channel => ({
@@ -46,6 +46,11 @@ test("byActivity falls back to the sequence without times", () => {
   const older = dm("a@x", "b@x", undefined, { last_sequence: 3 });
   const newer = dm("c@x", "d@x", undefined, { last_sequence: 9 });
   assert.deepEqual([older, newer].sort(byActivity), [newer, older]);
+});
+
+test("an agent conversation shows bare names, and owners only when both sides share a name", () => {
+  assert.deepEqual(conversationSides(["dk2@gentoobox", "dk2-worker@xps15"]), { prefix: "", sides: ["dk2", "dk2-worker"] });
+  assert.deepEqual(conversationSides(["dk2@gentoobox", "dk2@stealth"]), { prefix: "dk2: ", sides: ["gentoobox", "stealth"] });
 });
 
 test("a name gets its owner only when two known agents share it", () => {
