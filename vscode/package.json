@@ -47,6 +47,11 @@
           "default": true,
           "description": "Show consecutive messages of the same sender, within five minutes, under one header."
         },
+        "agentMessenger.avatars": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show an initials tile before each sender's messages in a conversation, in a color taken from the agent's ID."
+        },
         "agentMessenger.timeFormat": {
           "type": "string",
           "enum": ["absolute", "relative"],

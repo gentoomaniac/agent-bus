@@ -23,6 +23,7 @@ export interface ChatState {
   defaultTarget: string; // @all in a channel, the recipient in a direct message
   subscribed: boolean; // every message of the channel notifies (shared through the monitor)
   groupMessages: boolean; // follow-ups of the same sender share one header (the setting agentMessenger.groupMessages)
+  avatars: boolean; // an initials tile before each sender's messages (the setting agentMessenger.avatars)
   timeFormat: "absolute" | "relative"; // the setting agentMessenger.timeFormat
   threaded: boolean; // the thread view is on (a UI choice, kept per editor)
   shownTypes: string[]; // the list is limited to these message types; none means all (kept per editor, for every panel)

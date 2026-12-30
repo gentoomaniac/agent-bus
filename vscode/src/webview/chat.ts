@@ -4,6 +4,7 @@ import { continuesGroup, insertMessage, olderButtonText } from "../messages";
 import { parsePresenceMarks } from "../protocol";
 import { Chip, chipTerm, snippetParts, withChip } from "../search";
 import type { ChatState, FromWebview, ParentView, PresenceMark, SearchHitView, ToWebview } from "../protocol";
+import { avatarColor, initialsOf } from "../avatar";
 import { presenceClass } from "../presence";
 import { byOwner, groupBy, ownerOf, shortName } from "../names";
 import { shortTime } from "../time";
@@ -308,23 +309,34 @@ function showMessage(sequence: number): void {
   target.classList.add("flash");
 }
 
+// The sender's initials tile; its color goes through the style object, which the page's CSP
+// allows, never as markup. A follow-up of a group has an empty place instead.
+function renderAvatar(from: string | undefined): HTMLElement {
+  const tile = el("span", "avatar", initialsOf(from ?? ""));
+  tile.setAttribute("aria-hidden", "true");
+  tile.style.background = from ? avatarColor(from) : "var(--vscode-descriptionForeground)";
+  return tile;
+}
+
 // `row` carries the thread view's depth and what a reply answers; `retyped`: the type differs from the row above; `withReplyLine` is false where
 // the parent is the row right above. A thread root whose subtree has unseen mail is `highlighted`.
 function renderMessage(row: ThreadRow, continued: boolean, retyped: boolean, isNew: boolean, highlighted: boolean, withReplyLine: boolean): HTMLElement {
   const { message } = row;
   const item = el("div", (continued ? "message continued" : "message") + (row.depth > 0 ? " depth-" + row.depth : "") + (highlighted ? " has-new" : ""));
   item.dataset.sequence = String(message.sequence);
+  const body = el("div", "body");
   const replyLine = withReplyLine ? renderReplyLine(row) : undefined;
-  if (replyLine) item.append(replyLine);
-  if (!continued) item.append(renderHeader(message, isNew ? "New" : highlighted ? "new" : undefined));
+  if (replyLine) body.append(replyLine);
+  if (!continued) body.append(renderHeader(message, isNew ? "New" : highlighted ? "new" : undefined));
   // A follow-up of another type says so on a line of its own, as the header would.
   else if (retyped && message.type) {
     const line = el("div", "meta retype");
     line.append(renderTag("badge", message.type, { key: "type", value: message.type }));
-    item.append(line);
+    body.append(line);
   }
-  if (continued || message.title || message.text) item.append(renderBox(message, continued));
-  if (message.reason && message.status !== "verified") item.append(el("div", "warning", message.reason));
+  if (continued || message.title || message.text) body.append(renderBox(message, continued));
+  if (message.reason && message.status !== "verified") body.append(el("div", "warning", message.reason));
+  item.append(continued ? el("span", "avatar-gap") : renderAvatar(message.from), body);
   return item;
 }
 
@@ -603,6 +615,7 @@ function showState(next: ChatState): void {
     seen.clear();
   }
   hostDividerAfter = next.dividerAfter;
+  document.body.dataset.avatars = next.avatars ? "on" : "off";
   document.getElementById("heading")!.textContent = next.title;
   document.getElementById("description")!.textContent = next.description;
   threadsToggle.setAttribute("aria-pressed", String(next.threaded));

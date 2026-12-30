@@ -51,7 +51,7 @@ export class ChatPanels implements vscode.Disposable {
       }),
       session.onDidRefresh(() => this.chats.forEach((chat, channelId) => void this.show(channelId, chat, chat.panel.visible))),
       vscode.workspace.onDidChangeConfiguration((change) => {
-        if (change.affectsConfiguration("agentMessenger.groupMessages") || change.affectsConfiguration("agentMessenger.timeFormat")) this.chats.forEach((chat, channelId) => this.post(channelId, chat));
+        if (change.affectsConfiguration("agentMessenger.groupMessages") || change.affectsConfiguration("agentMessenger.avatars") || change.affectsConfiguration("agentMessenger.timeFormat")) this.chats.forEach((chat, channelId) => this.post(channelId, chat));
       }),
     ];
   }
@@ -321,6 +321,7 @@ export class ChatPanels implements vscode.Disposable {
       canManageMembers: model.status.can_send && channel.kind === "group",
       subscribed: chat.subscribed,
       groupMessages: vscode.workspace.getConfiguration("agentMessenger").get<boolean>("groupMessages", true),
+      avatars: vscode.workspace.getConfiguration("agentMessenger").get<boolean>("avatars", true),
       timeFormat: vscode.workspace.getConfiguration("agentMessenger").get<string>("timeFormat") === "relative" ? "relative" : "absolute",
       threaded: this.context.globalState.get<boolean>(THREADED_KEY, false),
       shownTypes: this.shownTypes,
@@ -342,13 +343,13 @@ export class ChatPanels implements vscode.Disposable {
 <style nonce="${nonce}">
   [hidden] { display: none !important; }
   html, body { height: 100%; margin: 0; }
-  body { --name-indent: 16px; display: flex; flex-direction: column; font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); }
+  body { --avatar: 28px; display: flex; flex-direction: column; font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); }
   .muted, #description { color: var(--vscode-descriptionForeground); }
   header { display: flex; align-items: baseline; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--vscode-panel-border); }
   h1 { font-size: 1.1em; margin: 0; white-space: nowrap; }
   header .link { color: var(--vscode-textLink-foreground); background: transparent; padding: 0 4px; font-size: 0.9em; }
   header .link[aria-pressed="true"] { color: var(--vscode-foreground); border-bottom: 1px solid var(--vscode-focusBorder); }
-  .reply-to { display: block; max-width: calc(100% - var(--name-indent)); margin-left: var(--name-indent); padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: 0.85em; font-family: var(--vscode-font-family); color: var(--vscode-descriptionForeground); background: transparent; }
+  .reply-to { display: block; max-width: 100%; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: 0.85em; font-family: var(--vscode-font-family); color: var(--vscode-descriptionForeground); background: transparent; }
   .reply-to .where { opacity: 0.8; }
   button.reply-to:hover:not(:disabled) { background: transparent; color: var(--vscode-textLink-foreground); }
   .reply-to .who { font-weight: 600; }
@@ -403,9 +404,13 @@ export class ChatPanels implements vscode.Disposable {
   .empty { padding: 12px; text-align: center; color: var(--vscode-descriptionForeground); }
   .flash { animation: flash 1.5s ease-out; }
   @keyframes flash { from { background: var(--vscode-editor-findMatchHighlightBackground); } to { background: transparent; } }
-  .message { padding: 6px 12px; font-family: var(--vscode-editor-font-family, var(--vscode-font-family)); font-size: var(--vscode-editor-font-size, inherit); }
+  .message { display: flex; gap: 10px; padding: 6px 12px; font-family: var(--vscode-editor-font-family, var(--vscode-font-family)); font-size: var(--vscode-editor-font-size, inherit); }
   .message.continued { padding-top: 0; }
-  .meta.retype { margin: 0 0 0 var(--name-indent); }
+  .body { flex: 1; min-width: 0; }
+  .avatar, .avatar-gap { flex: none; width: var(--avatar); height: var(--avatar); }
+  .avatar { display: grid; place-items: center; box-sizing: border-box; border-radius: 6px; border: 1px solid var(--vscode-contrastBorder, transparent); color: #fff; font: 700 calc(var(--avatar) * 0.4) / 1 var(--vscode-font-family); user-select: none; }
+  body[data-avatars="off"] .avatar, body[data-avatars="off"] .avatar-gap { display: none; }
+  body[data-avatars="on"] .replies { padding-left: calc(12px + var(--avatar) + 10px); }
   .meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); }
   .meta .time { margin-left: auto; }
   .dot { flex: none; box-sizing: border-box; width: 8px; height: 8px; margin-right: 2px; border-radius: 50%; background: var(--vscode-disabledForeground); }
@@ -417,7 +422,7 @@ export class ChatPanels implements vscode.Disposable {
   .dot.offline { background: transparent; border: 1px solid var(--vscode-disabledForeground); }
   .from { font-weight: bold; }
   .time { flex: none; font-size: 0.85em; font-family: var(--vscode-font-family); }
-  .box { position: relative; margin: 4px 0 0 var(--name-indent); border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); border-radius: 6px; line-height: 1.45; }
+  .box { position: relative; margin: 4px 0 0; border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); border-radius: 6px; line-height: 1.45; }
   .box > .text { padding: 6px 10px; }
   /* Hidden by opacity, not visibility, so the keyboard still reaches the raw message button. */
   .box .corner { position: absolute; top: 2px; right: 8px; display: flex; gap: 6px; align-items: center; opacity: 0; }
@@ -434,9 +439,8 @@ export class ChatPanels implements vscode.Disposable {
   .verified { color: var(--vscode-descriptionForeground); font-size: 0.85em; cursor: default; }
   .warning { color: var(--vscode-editorWarning-foreground); font-size: 0.85em; }
   .warning.rejected { color: var(--vscode-errorForeground); }
-  .message > .warning { margin-left: var(--name-indent); }
   .title { font-weight: bold; overflow-wrap: anywhere; }
-  .replies { padding: 0 12px 4px calc(12px + var(--name-indent)); font-size: 0.85em; }
+  .replies { padding: 0 12px 4px; font-size: 0.85em; }
   .text { white-space: pre-wrap; overflow-wrap: anywhere; }
   .divider { display: flex; align-items: center; gap: 8px; margin: 6px 12px; color: var(--vscode-errorForeground); font-size: 0.85em; }
   .divider::after { content: ""; flex: 1; border-top: 1px solid var(--vscode-errorForeground); }
