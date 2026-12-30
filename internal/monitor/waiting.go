@@ -171,25 +171,52 @@ type LastContact struct {
 	Message   time.Time `json:"message,omitzero"`
 }
 
+// waitingCount is waitingOn reduced to the figures of the presence entry. It describes and sorts
+// nothing, so it allocates nothing per ask: it runs on every heartbeat and presence poll.
+func (index *index) waitingCount(agent string, now time.Time) (summary Waiting) {
+	id, known := index.names.ids[agent]
+	if !known {
+		return summary
+	}
+	open := index.asked[id][:0]
+	for _, ask := range index.asked[id] {
+		at, found := index.byID[ask]
+		if !found {
+			continue
+		}
+		entry, found := index.find(at.channel, at.sequence)
+		reply := index.replies[replyKey{ask, id}].strongest()
+		if !found || reply == replyAnswer {
+			continue
+		}
+		open = append(open, ask)
+		sent := time.Unix(0, entry.time)
+		switch {
+		case now.Sub(sent) > adapter.StaleAfter:
+			summary.Stale++
+		default:
+			summary.Count++
+			if reply == replyAck {
+				summary.Acked++
+			}
+			if summary.Oldest.IsZero() || sent.Before(summary.Oldest) {
+				summary.Oldest = sent.UTC()
+			}
+		}
+	}
+	if len(open) == 0 {
+		delete(index.asked, id)
+	} else {
+		index.asked[id] = open
+	}
+	return summary
+}
+
 // waitingSummary counts the agent's open requests; nil when it has none.
 func (monitor *Monitor) waitingSummary(agent string, now time.Time) *Waiting {
 	monitor.mu.Lock()
-	items := monitor.index.waitingOn(agent, now)
+	summary := monitor.index.waitingCount(agent, now)
 	monitor.mu.Unlock()
-	var summary Waiting
-	for _, item := range items {
-		if item.stale {
-			summary.Stale++
-			continue
-		}
-		summary.Count++
-		if item.acked {
-			summary.Acked++
-		}
-		if summary.Oldest.IsZero() {
-			summary.Oldest = item.message.Time // the open items come oldest first
-		}
-	}
 	if summary == (Waiting{}) {
 		return nil
 	}

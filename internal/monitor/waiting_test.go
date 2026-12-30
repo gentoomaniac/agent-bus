@@ -397,3 +397,45 @@ func TestAnUnverifiedReplyNeverDeletesAVerifiedKey(t *testing.T) {
 		t.Errorf("removing a forged row reopened the request: %v", got)
 	}
 }
+
+// mixedAsks makes the worker wait on open, acked, answered and stale requests.
+func mixedAsks() (*index, time.Time) {
+	var messages []Message
+	for i := range 50 {
+		at := epoch.Add(time.Duration(i) * time.Minute)
+		request := say(boss, "request", at, worker)
+		messages = append(messages, request)
+		switch i % 4 {
+		case 1:
+			messages = append(messages, replyTo(say(worker, "ack", at.Add(time.Second), boss), request))
+		case 2:
+			messages = append(messages, replyTo(say(worker, "answer", at.Add(time.Second), boss), request))
+		}
+	}
+	old := say(boss, "request", epoch.Add(-48*time.Hour), worker)
+	return indexOf(append(messages, old)...), epoch.Add(time.Hour)
+}
+
+func TestTheCountAgreesWithTheListAndAllocatesNothingPerAsk(t *testing.T) {
+	index, now := mixedAsks()
+	var want Waiting
+	for _, item := range index.waitingOn(worker, now) {
+		if item.stale {
+			want.Stale++
+			continue
+		}
+		if want.Count == 0 {
+			want.Oldest = item.message.Time
+		}
+		want.Count++
+		if item.acked {
+			want.Acked++
+		}
+	}
+	if got := index.waitingCount(worker, now); got != want || want.Count == 0 || want.Acked == 0 || want.Stale == 0 {
+		t.Errorf("count %+v, want %+v (with every figure set)", got, want)
+	}
+	if allocs := testing.AllocsPerRun(20, func() { index.waitingCount(worker, now) }); allocs != 0 {
+		t.Errorf("waitingCount allocates %v times per run, want 0", allocs)
+	}
+}

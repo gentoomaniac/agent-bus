@@ -297,10 +297,24 @@ The "waiting on" view and "last contact" ([pending mail](pending-and-reminders.m
 the rows, in memory, never stored: `reply_to` is in the row and the file, the rest is rebuilt as
 rows load. Per agent the index keeps the IDs of the response-bearing messages that name it
 (16 bytes each; the list sheds answered and removed ones whenever it is read, so it holds the open
-requests), per (message, replying agent) the strongest verified `ack` or `answer` (one small entry
-per reply, deleted with the reply's row), and per agent the time of its newest verified message.
+requests), per (message, replying agent) the counts of verified `ack` and `answer` rows, the strongest of which counts (one small entry
+per key, deleted with its last row), and per agent the time of its newest verified message.
 Nothing scans a channel: a read of an agent's waiting list costs its open requests. Titles are not
 kept: the list a client opens (20 items at most) reads them through the body cache.
+
+The presence entry (every heartbeat and `/presence` poll, under the monitor lock) takes a count-only
+path over the agent's list: no message is described, nothing is sorted, nothing is allocated per
+ask (a test pins it). Only the `/waiting` list describes and sorts.
+
+Stale asks (older than a day) stay in the agent's list until retention drops their rows, so a
+count walks them too. Decision: no extra bound. The list holds 16 bytes per ask, at most as many
+asks as the index holds rows (which retention already bounds), and a count costs one map lookup and
+one binary search per ask. If a heartbeat ever shows up in a profile, drop stale asks from the list
+at the first look and count them once; not needed now.
+
+The figures are incomplete while a state file of another schema (such as schema 2) is being
+rebuilt: the asks and replies are derived as the rows load, so "waiting" undercounts, and an ask
+whose answer has been read but whose request has not yet is not shown, until the pass ends.
 
 ## Migration and rollout
 
