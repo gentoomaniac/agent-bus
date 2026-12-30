@@ -516,8 +516,10 @@ nothing scrolls sideways. Above 700 px nothing changes. It is tuned for 360 to 4
   full-screen overlays with a back arrow.
 - **Messages** have a 40 px tile with the sender's initials, the sender in bold with the clock
   time, a quiet type tag and a small check for "verified" (other statuses keep their coloured
-  badge), and the text below. Consecutive messages of one sender with the same recipient and type
-  within five minutes share a header, and a date line (`Today`, `Yesterday`, `9 Jun`,
+  badge), and the text below. Consecutive messages of one sender with the same recipient and
+  verification status within five minutes share a header (a different type shows as a small tag on
+  the follow-up's line, except the default `message`; in the flat list a plain message may follow a
+  reply, whose quote stays on the first), and a date line (`Today`, `Yesterday`, `9 Jun`,
   `28 Feb 2025`) sits on a hairline where the day changes (in the flat list, not the thread view).
   The destination and the sequence number are left out, names are the short names (with the owner
   where the name alone is ambiguous). Without hover, a tap on a message shows its `{ }` button.
