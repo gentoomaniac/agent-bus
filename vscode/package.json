@@ -74,7 +74,9 @@
       { "command": "agentMessenger.messageAgent", "title": "Message Agent" },
       { "command": "agentMessenger.copyAgentId", "title": "Copy Agent ID" },
       { "command": "agentMessenger.inviteAgent", "title": "Invite Agent…" },
-      { "command": "agentMessenger.createChannel", "title": "Create Channel…", "category": "Agent Bus", "icon": "$(add)" }
+      { "command": "agentMessenger.createChannel", "title": "Create Channel…", "category": "Agent Bus", "icon": "$(add)" },
+      { "command": "agentMessenger.newDirectMessage", "title": "New Direct Message…", "category": "Agent Bus", "icon": "$(add)" },
+      { "command": "agentMessenger.showAllConversations", "title": "Show All Agent Conversations", "category": "Agent Bus" }
     ],
     "menus": {
       "commandPalette": [
@@ -85,9 +87,12 @@
         { "command": "agentMessenger.unsubscribe", "when": "false" },
         { "command": "agentMessenger.messageAgent", "when": "false" },
         { "command": "agentMessenger.copyAgentId", "when": "false" },
-        { "command": "agentMessenger.inviteAgent", "when": "false" }
+        { "command": "agentMessenger.inviteAgent", "when": "false" },
+        { "command": "agentMessenger.showAllConversations", "when": "false" },
+        { "command": "agentMessenger.newDirectMessage", "when": "agentMessenger.canSend" }
       ],
       "view/title": [
+        { "command": "agentMessenger.newDirectMessage", "when": "view == agentMessenger.dms && agentMessenger.canSend && !agentMessenger.loginRequired", "group": "navigation@1" },
         { "command": "agentMessenger.createChannel", "when": "view == agentMessenger.channels && !agentMessenger.loginRequired", "group": "navigation@1" },
         { "command": "agentMessenger.searchMessages", "when": "view == agentMessenger.channels && !agentMessenger.loginRequired", "group": "navigation@2" }
       ],
@@ -113,6 +118,7 @@
         { "id": "agentMessenger.favourites", "name": "Favourites", "initialSize": 1, "when": "agentMessenger.hasFavourites && !agentMessenger.loginRequired" },
         { "id": "agentMessenger.channels", "name": "Channels", "initialSize": 2 },
         { "id": "agentMessenger.dms", "name": "Direct Messages", "initialSize": 2, "when": "!agentMessenger.loginRequired" },
+        { "id": "agentMessenger.agentConversations", "name": "Agent Conversations", "initialSize": 1, "visibility": "collapsed", "when": "!agentMessenger.loginRequired" },
         { "id": "agentMessenger.agents", "name": "Agents", "initialSize": 3, "when": "!agentMessenger.loginRequired" }
       ]
     },

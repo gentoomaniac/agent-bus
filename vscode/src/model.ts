@@ -187,6 +187,7 @@ export class Model {
         channel.unread++;
         if (isTargeted(message, this.self)) channel.targeted_unread++;
       }
+      if (message.time) channel.last_time = message.time;
     }
     channel.last_sequence = Math.max(channel.last_sequence, message.sequence);
   }

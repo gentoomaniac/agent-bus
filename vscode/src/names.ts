@@ -27,24 +27,6 @@ export function dmAgents(channel: Channel): string[] {
   return [...(channel.agents ?? channel.name.split(" + "))].sort(byOwner);
 }
 
-// The group a DM is listed in: its owner, or both owners when the agents belong to two.
-export function dmOwners(channel: Channel): string {
-  return [...new Set(dmAgents(channel).map(ownerOf))].join(" ↔ ");
-}
-
-// Orders DMs by their owner group, then by their agents.
-export function dmByOwner(a: Channel, b: Channel): number {
-  const group = dmOwners(a).localeCompare(dmOwners(b));
-  if (group !== 0) return group;
-  const x = dmAgents(a);
-  const y = dmAgents(b);
-  for (let i = 0; i < Math.min(x.length, y.length); i++) {
-    const order = byOwner(x[i], y[i]);
-    if (order !== 0) return order;
-  }
-  return x.length - y.length;
-}
-
 // Splits an ordered list into runs with the same key, keeping the order.
 export function groupBy<T>(items: T[], key: (item: T) => string): { key: string; items: T[] }[] {
   const groups: { key: string; items: T[] }[] = [];

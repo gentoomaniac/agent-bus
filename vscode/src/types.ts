@@ -11,6 +11,7 @@ export interface Channel {
   agents?: string[]; // DM only
   messages: number;
   last_sequence: number;
+  last_time?: string; // of the newest message that has a time; missing from an older monitor and for an empty channel
   unread: number; // messages after the read marker that the monitor's agent did not write, as the monitor counts them
   targeted_unread: number; // of those, the ones aimed at the agent
 }

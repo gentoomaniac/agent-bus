@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { ago, contextLong, contextShort, describePresence, noHooksShort, presenceClass, recentActivity, shortTokens } from "../presence";
 import { matchTargets, mentionBefore, mentionText, resolveTarget } from "../completion";
 import { categorize, channelNameProblem, describeChannel, destinationOf, dmChannelId, groupName, invitableAgents } from "../channels";
-import { byOwner, dmAgents, dmByOwner, dmOwners, groupBy, ownerOf, shortName } from "../names";
+import { byOwner, dmAgents, groupBy, ownerOf, shortName } from "../names";
 import { parseFromWebview, parsePresenceMarks } from "../protocol";
 import { nextBackoff } from "../events";
 import { continuesGroup, insertMessage, isTargeted, olderButtonText } from "../messages";
@@ -108,13 +108,9 @@ test("groupBy keeps the order and splits it into runs", () => {
   assert.deepEqual(groupBy(ids, ownerOf), [{ key: "alice", items: ["a@alice", "b@alice"] }, { key: "bob", items: ["a@bob"] }]);
 });
 
-test("DMs list their agents in owner order and sort by them", () => {
+test("a DM lists its agents in owner order", () => {
   const dm = (a: string, b: string) => channel({ id: dmChannelId(a, b), kind: "dm", name: `${a} + ${b}`, agents: [a, b].sort() });
   assert.deepEqual(dmAgents(dm("zz@alice", "aa@bob")), ["zz@alice", "aa@bob"]);
-  assert.deepEqual([dmOwners(dm("a@alice", "b@alice")), dmOwners(dm("zz@alice", "aa@bob"))], ["alice", "alice ↔ bob"]);
-  // Same-owner and two-owner DMs of alice don't interleave, so each owner group is one run.
-  const sorted = [dm("c@alice", "d@alice"), dm("x@bob", "y@bob"), dm("b@alice", "x@bob"), dm("a@alice", "b@alice")].sort(dmByOwner);
-  assert.deepEqual(sorted.map(dmAgents), [["a@alice", "b@alice"], ["c@alice", "d@alice"], ["b@alice", "x@bob"], ["x@bob", "y@bob"]]);
   const dmWithoutAgents = channel({ id: "dm:a@x:b@y", kind: "dm", name: "b@y + a@x" });
   assert.deepEqual(dmAgents(dmWithoutAgents), ["a@x", "b@y"]);
 });

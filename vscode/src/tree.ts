@@ -1,8 +1,10 @@
 import * as vscode from "vscode";
 import { categorize, describeChannel } from "./channels";
-import { byOwner, dmAgents, dmByOwner, dmOwners, groupBy, ownerOf, shortName } from "./names";
+import { ambiguousNames, displayName, isOwnDirect, otherAgent, splitDirects } from "./conversations";
+import { byOwner, dmAgents, groupBy, ownerOf, shortName } from "./names";
 import { ago, contextLong, contextShort, describePresence, noHooksLong, recentActivity } from "./presence";
 import { Session } from "./session";
+import { shortTime } from "./time";
 import { Agent, Channel, Presence } from "./types";
 
 const RECENT_CHILDREN = 3; // recent activities listed under an agent
@@ -10,6 +12,7 @@ const RECENT_TOOLTIP = 10; // and in its tooltip
 
 // A row of a view. An owner group's id is the name the monitor's prefs use for it when it is folded.
 export type Node =
+  | { kind: "showAll" } // the last row of Agent Conversations: reveals the conversations not active lately, or hides them again
   | { kind: "group"; id: string; label: string; children: Node[] }
   | { kind: "channel"; channel: Channel }
   | { kind: "agent"; agent: Agent }
@@ -36,20 +39,15 @@ function agentGroups(agents: Agent[]): Node[] {
   }));
 }
 
-function dmGroups(channels: Channel[]): Node[] {
-  return groupBy([...channels].sort(dmByOwner), dmOwners).map(({ key, items }) => ({
-    kind: "group", id: "dms@" + key, label: key || "(no owner)", children: items.map((channel): Node => ({ kind: "channel", channel })),
-  }));
-}
-
 // The view sections of the Agent Bus side bar, each a view of its own (package.json "views").
-export const SECTIONS = ["favourites", "channels", "dms", "agents"] as const;
+export const SECTIONS = ["favourites", "channels", "dms", "agentConversations", "agents"] as const;
 export type Section = (typeof SECTIONS)[number];
 
-// One view section: its rows, and the owner groups under Direct Messages and Agents.
+// One view section: its rows, and the owner groups under Agents.
 export class AgentMessengerTree implements vscode.TreeDataProvider<Node> {
   private readonly emitter = new vscode.EventEmitter<void>();
   readonly onDidChangeTreeData = this.emitter.event;
+  private showingAllConversations = false;
 
   constructor(
     private readonly session: Session,
@@ -70,11 +68,32 @@ export class AgentMessengerTree implements vscode.TreeDataProvider<Node> {
     const channelNodes = (list: Channel[]): Node[] => list.map((channel) => ({ kind: "channel", channel }));
     if (this.section === "favourites") return channelNodes(categories.favourites);
     if (this.section === "channels") return channelNodes(categories.channels);
-    if (this.section === "dms") return dmGroups(categories.directMessages);
+    if (this.section === "dms" || this.section === "agentConversations") return this.conversationNodes(categories.directMessages);
     return agentGroups(agents.filter((agent) => agent.id !== this.model.self));
   }
 
+  // The monitor's own DMs under Direct Messages; under Agent Conversations those of other agents
+  // that were active within a day, or all of them after "Show all".
+  private conversationNodes(directs: Channel[]): Node[] {
+    const conversations = splitDirects(directs, this.model.self, Date.now());
+    if (this.section === "dms") return conversations.own.map((channel): Node => ({ kind: "channel", channel }));
+    const shown = (this.showingAllConversations ? conversations.agents : conversations.recentAgents).map((channel): Node => ({ kind: "channel", channel }));
+    return conversations.agents.length > conversations.recentAgents.length ? [...shown, { kind: "showAll" }] : shown;
+  }
+
+  toggleShowAll(): void {
+    this.showingAllConversations = !this.showingAllConversations;
+    this.emitter.fire();
+  }
+
   getTreeItem(node: Node): vscode.TreeItem {
+    if (node.kind === "showAll") {
+      const item = new vscode.TreeItem(this.showingAllConversations ? "Show recent only" : "Show all");
+      item.id = "showAllConversations";
+      item.iconPath = new vscode.ThemeIcon(this.showingAllConversations ? "chevron-up" : "chevron-down");
+      item.command = { command: "agentMessenger.showAllConversations", title: "Show all" };
+      return item;
+    }
     if (node.kind === "channel") return this.channelItem(node.channel);
     if (node.kind === "agent") return this.agentItem(node.agent);
     if (node.kind === "agentDetail") {
@@ -97,8 +116,7 @@ export class AgentMessengerTree implements vscode.TreeDataProvider<Node> {
   }
 
   private channelItem(channel: Channel): vscode.TreeItem {
-    const dm = channel.kind === "dm";
-    const item = new vscode.TreeItem(dm ? dmAgents(channel).map(shortName).join(" ↔ ") : describeChannel(channel));
+    const item = new vscode.TreeItem(describeChannel(channel));
     const unread = this.model.unreadCount(channel.id);
     item.id = channel.id;
     const favourite = this.session.prefs.favourites.has(channel.id);
@@ -108,10 +126,35 @@ export class AgentMessengerTree implements vscode.TreeDataProvider<Node> {
     item.contextValue = (subscribed ? (favourite ? "subscribedFavouriteChannel" : "subscribedChannel") : favourite ? "favouriteChannel" : "channel") +
       (channel.kind === "group" ? ".group" : "");
     item.description = [unread > 0 ? String(unread) : "", subscribed ? "🔔" : ""].filter(Boolean).join(" ") || undefined;
-    item.tooltip = dm ? dmAgents(channel).join(" ↔ ") : channel.description || describeChannel(channel);
-    item.iconPath = new vscode.ThemeIcon(channel.kind === "dm" ? "mail" : "comment-discussion");
+    item.tooltip = channel.description || describeChannel(channel);
+    item.iconPath = new vscode.ThemeIcon("comment-discussion");
+    if (channel.kind === "dm") this.directItem(item, channel, unread, subscribed);
     item.command = { command: "agentMessenger.openChannel", title: "Open", arguments: [channel.id] };
     return item;
+  }
+
+  // A DM is one line. The owner's own: the other agent's presence dot and short name, its owner
+  // dimmed in the description where the name alone is ambiguous, then the unread count. Between two
+  // other agents: "a ⇄ b" and how long ago it was active, with the unread count as plain text.
+  // Both keep the full IDs in the tooltip.
+  private directItem(item: vscode.TreeItem, channel: Channel, unread: number, subscribed: boolean): void {
+    const ambiguous = ambiguousNames(this.model.agents.map((agent) => agent.id));
+    const { self } = this.model;
+    const bell = subscribed ? "🔔" : "";
+    if (isOwnDirect(channel, self)) {
+      const other = otherAgent(channel, self);
+      item.label = shortName(other);
+      item.description = [ambiguous.has(shortName(other)) ? "· " + ownerOf(other) : "", unread > 0 ? String(unread) : "", bell].filter(Boolean).join(" ") || undefined;
+      item.tooltip = other;
+      item.iconPath = stateIcon(this.model.presence.get(other)?.state ?? "offline");
+      return;
+    }
+    const agents = dmAgents(channel);
+    const since = shortTime(channel.last_time ?? "", new Date(), true);
+    item.label = agents.map((id) => displayName(id, ambiguous)).join(" ⇄ ");
+    item.description = [since && "· " + since, unread > 0 ? `${unread} unread` : "", bell].filter(Boolean).join(" ") || undefined;
+    item.tooltip = agents.join(" ⇄ ");
+    item.iconPath = undefined;
   }
 
   // An agent's workers and its latest activities.

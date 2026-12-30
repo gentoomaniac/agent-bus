@@ -82,6 +82,13 @@ test("events keep the monitor's counts up, once, and without the agent's own mes
   assert.deepEqual([model.unreadCount("general"), model.targetedUnreadCount()], [3, 2]);
 });
 
+test("a new message moves the channel's last time", async () => {
+  const { model } = newModel([message("general", 1)]);
+  await model.refresh();
+  await model.apply({ event: "message", data: JSON.stringify(message("general", 2, { time: "2026-12-10T12:00:00Z" })) });
+  assert.equal(model.channels[0].last_time, "2026-12-10T12:00:00Z");
+});
+
 test("a marker at the newest message means nothing unread, also one the monitor has not counted yet", async () => {
   const { model, reads } = newModel([message("general", 1), message("general", 2, { targets: [SELF] })], memoryStore({ general: 0 }));
   await model.refresh();

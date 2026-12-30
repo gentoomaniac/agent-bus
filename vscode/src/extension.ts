@@ -1,6 +1,8 @@
 import * as vscode from "vscode";
 import { createChannel, inviteAgent } from "./channelAdmin";
 import { ChatPanels } from "./chat";
+import { splitDirects } from "./conversations";
+import { newDirectMessage } from "./newDirect";
 import { Session } from "./session";
 import { searchMessages } from "./searchPicker";
 import { AgentMessengerTree, Node, SECTIONS } from "./tree";
@@ -19,18 +21,25 @@ export function activate(context: vscode.ExtensionContext): void {
     const view = vscode.window.createTreeView(`agentMessenger.${section}`, { treeDataProvider: tree });
     view.onDidCollapseElement((event) => tree.setCollapsed(event.element, true));
     view.onDidExpandElement((event) => tree.setCollapsed(event.element, false));
-    return view;
+    return { section, tree, view };
   });
-  const channelsView = views[SECTIONS.indexOf("channels")];
-  const favouritesShown = () => vscode.commands.executeCommand("setContext", "agentMessenger.hasFavourites", session.prefs.favourites.size > 0);
-  void favouritesShown();
+  const channelsView = views.find(({ section }) => section === "channels")!.view;
+  const conversations = views.find(({ section }) => section === "agentConversations")!;
+  // The "+" of Direct Messages needs an agent to send as; Agent Conversations says how many there are.
+  const updateViews = () => {
+    void vscode.commands.executeCommand("setContext", "agentMessenger.hasFavourites", session.prefs.favourites.size > 0);
+    void vscode.commands.executeCommand("setContext", "agentMessenger.canSend", session.model.status?.can_send === true);
+    const { agents } = splitDirects(session.model.channels, session.model.self, Date.now());
+    conversations.view.title = agents.length > 0 ? `Agent Conversations (${agents.length})` : "Agent Conversations";
+  };
+  updateViews();
 
   context.subscriptions.push(
     session,
     chats,
     updates,
-    ...views,
-    session.onDidChange(() => void favouritesShown()),
+    ...views.map(({ view }) => view),
+    session.onDidChange(updateViews),
     showUnreadIndicators(session, channelsView, context.extension.packageJSON.version),
     showNotifications(session, chats),
     vscode.commands.registerCommand("agentMessenger.openUnreadMail", () => openUnreadMail(session)),
@@ -46,6 +55,8 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("agentMessenger.copyAgentId", (node: Node) => node.kind === "agent" && vscode.env.clipboard.writeText(node.agent.id)),
     vscode.commands.registerCommand("agentMessenger.inviteAgent", (node: Node) => node.kind === "channel" && inviteAgent(session, chats, node.channel.id)),
     vscode.commands.registerCommand("agentMessenger.createChannel", () => createChannel(session, chats)),
+    vscode.commands.registerCommand("agentMessenger.newDirectMessage", () => newDirectMessage(session, chats)),
+    vscode.commands.registerCommand("agentMessenger.showAllConversations", () => conversations.tree.toggleShowAll()),
     vscode.commands.registerCommand("agentMessenger.checkForUpdates", () => updates.check(true)),
     vscode.commands.registerCommand("agentMessenger.logout", () => session.logout()),
     vscode.workspace.onDidChangeConfiguration((change) => {
