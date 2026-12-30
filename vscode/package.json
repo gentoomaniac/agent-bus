@@ -117,8 +117,8 @@
       "agentMessenger": [
         { "id": "agentMessenger.favourites", "name": "Favourites", "initialSize": 1, "when": "agentMessenger.hasFavourites && !agentMessenger.loginRequired" },
         { "id": "agentMessenger.channels", "name": "Channels", "initialSize": 2 },
-        { "id": "agentMessenger.dms", "name": "Direct Messages", "initialSize": 2, "when": "!agentMessenger.loginRequired" },
-        { "id": "agentMessenger.agentConversations", "name": "Agent Conversations", "initialSize": 1, "visibility": "collapsed", "when": "!agentMessenger.loginRequired" },
+        { "id": "agentMessenger.dms", "name": "Direct messages", "initialSize": 2, "when": "!agentMessenger.loginRequired" },
+        { "id": "agentMessenger.agentConversations", "name": "Agent conversations", "initialSize": 1, "visibility": "collapsed", "when": "!agentMessenger.loginRequired" },
         { "id": "agentMessenger.agents", "name": "Agents", "initialSize": 3, "when": "!agentMessenger.loginRequired" }
       ]
     },

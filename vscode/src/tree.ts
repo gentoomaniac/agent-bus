@@ -139,7 +139,7 @@ export class AgentMessengerTree implements vscode.TreeDataProvider<Node> {
 
   // A DM is one line. The owner's own: the other agent's presence dot and short name, its owner
   // dimmed in the description where the name alone is ambiguous, then the unread count. Between two
-  // other agents: "a ⇄ b" and how long ago it was active, with the unread count as plain text.
+  // other agents: "a ⇄ b" and how long ago it was active, with no unread count: they are not the owner's to answer.
   // Both keep the full IDs in the tooltip.
   private directItem(item: vscode.TreeItem, channel: Channel, unread: number, subscribed: boolean): void {
     const { self } = this.model;
@@ -156,7 +156,7 @@ export class AgentMessengerTree implements vscode.TreeDataProvider<Node> {
     const since = shortTime(channel.last_time ?? "", new Date(), true);
     const { prefix, sides } = conversationSides(agents);
     item.label = prefix + sides.join(" ⇄ ");
-    item.description = [since && "· " + since, unread > 0 ? `${unread} unread` : "", bell].filter(Boolean).join(" ") || undefined;
+    item.description = [since && "· " + since, bell].filter(Boolean).join(" ") || undefined;
     item.tooltip = agents.join(" ⇄ ");
     item.iconPath = undefined;
   }
