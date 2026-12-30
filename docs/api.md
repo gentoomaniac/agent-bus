@@ -387,7 +387,7 @@ hash and answered by `GET /api/v1/prefs`:
 - `read` maps a channel ID to the last stream sequence the owner has read.
 - `favourites` lists channel IDs. `subscribed` lists the channel IDs whose messages notify the
   owner (besides messages addressed to them). `collapsed` lists the folded sections: `favourites`, `channels`,
-  `dms`, `agents`.
+  `dms`, `agents`, and `agents@<owner>` for an owner group of agents; the exception is `agentconvs-open`, listed while the Agent conversations section is open (it starts folded).
 - `POST /api/v1/prefs/read` takes `{"<channel>": <sequence>, ...}` and raises each marker to the
   given sequence; a lower value never moves a marker back. It answers the merged `read` map.
 - `PUT /api/v1/prefs/favourites`, `PUT /api/v1/prefs/subscribed` and `PUT /api/v1/prefs/collapsed` take a JSON array, replace the

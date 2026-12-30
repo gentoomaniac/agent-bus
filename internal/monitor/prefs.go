@@ -29,7 +29,7 @@ type Prefs struct {
 	Read       map[string]uint64 `json:"read"`       // channel ID -> last read stream sequence
 	Favourites []string          `json:"favourites"` // channel IDs
 	Subscribed []string          `json:"subscribed"` // channel IDs whose messages notify
-	Collapsed  []string          `json:"collapsed"`  // folded sidebar sections: favourites, channels, dms, agents
+	Collapsed  []string          `json:"collapsed"`  // folded sidebar sections: favourites, channels, dms, agents; agentconvs-open when that one, folded by default, is open
 }
 
 func (p Prefs) clone() Prefs {

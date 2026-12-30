@@ -66,7 +66,8 @@
   h2.with-action { display: flex; justify-content: space-between; align-items: center; }
   button.add { all: unset; cursor: pointer; padding: 0 4px; color: inherit; font-size: var(--font); line-height: 1; }
   button.add:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  /* An owner group of agents or direct messages folds like a section, below it. */
+  button.add[hidden] { display: none; }
+  /* An owner group of agents folds like a section, below it. */
   button.group-fold { padding: 4px 12px; font-size: var(--font-s); color: var(--side-muted); min-width: 0; }
   button.group-fold span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   li.owner { padding: 6px 12px 2px; font-size: var(--font-s); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
@@ -81,7 +82,19 @@
   /* The line above the first message that arrived since the channel was last looked at. */
   .new-marker { display: flex; align-items: center; gap: 8px; margin: 6px 0; color: var(--mention); font-size: var(--font-xs); font-weight: 700; }
   .new-marker::before { content: ""; flex: 1; border-top: 1px solid var(--mention); }
-  li.item .label.pair { display: flex; flex-direction: column; }
+  /* A direct message is one line: its name takes the room, then the time and the unread count in a column of their own, so the counts of all rows line up. */
+  li.item.direct .agent-line, li.item.direct > .label { flex: 1; }
+  li.item .when { flex: none; color: var(--side-muted); font-size: var(--font-s); }
+  li.item .unread-slot { flex: none; min-width: 2.6em; text-align: right; }
+  /* What agents say to each other is not the owner's to act on: its count is text, not the badge. */
+  li.item .unread.quiet { background: none; color: var(--side-muted); padding: 0; }
+  li.show-all { padding: var(--row-pad) 12px; cursor: pointer; color: var(--side-muted); font-size: var(--font-s); }
+  li.show-all:hover { background: var(--side-hover); }
+  #direct-filter { width: 100%; margin-top: 10px; }
+  #direct-agents { margin-top: 6px; max-height: 50vh; overflow-y: auto; }
+  #direct-agents button { all: unset; box-sizing: border-box; width: 100%; padding: var(--row-pad) 8px; cursor: pointer; display: flex; align-items: center; min-width: 0; }
+  #direct-agents button:hover, #direct-agents button:focus-visible { background: var(--hover); }
+  #direct-agents .muted { margin-left: 8px; font-size: var(--font-s); }
   li.member { display: flex; align-items: center; padding: var(--row-pad) 12px; cursor: pointer; }
   li.member:hover { background: var(--hover); }
   li.member .agent-line { flex: 1; }
@@ -270,6 +283,8 @@
   #theme-preview .link { color: var(--accent); text-decoration: underline; }
   #channel-dialog { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 0; width: min(420px, 94vw); }
   #channel-dialog::backdrop { background: rgb(0 0 0 / .5); }
+  #direct-dialog { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 0; width: min(420px, 94vw); }
+  #direct-dialog::backdrop { background: rgb(0 0 0 / .5); }
   #channel-form label { display: grid; gap: 3px; margin-top: 10px; }
   #channel-note { color: var(--bad); font-size: var(--font-s); min-height: 1.4em; margin: 6px 0 0; }
   #raw-dialog { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 0; width: min(760px, 94vw); max-height: 90vh; }
@@ -328,8 +343,8 @@
     #messages :is(.cut, .pill) { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
     #messages .meta > * { white-space: normal; }
     #messages .pill { display: inline; }
-    #settings-dialog, #raw-dialog, #channel-dialog { width: 100vw; max-width: none; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
-    #settings-dialog .settings-box, #raw-dialog .settings-box, #channel-dialog .settings-box { padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+    #settings-dialog, #raw-dialog, #channel-dialog, #direct-dialog { width: 100vw; max-width: none; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
+    #settings-dialog .settings-box, #raw-dialog .settings-box, #channel-dialog .settings-box, #direct-dialog .settings-box { padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
     #raw-dialog .settings-box { height: 100%; max-height: none; }
     .choices label { max-width: 100%; }
     #settings-dialog select { min-width: 0; max-width: 100%; }
@@ -353,7 +368,8 @@
     <h1>Agent Bus monitor</h1>
     <div id="favourites-section" hidden><h2><button class="section" type="button" data-section="favourites" aria-expanded="true">Favourites</button></h2><ul id="favourites"></ul></div>
     <h2 class="with-action"><button class="section" type="button" data-section="channels" aria-expanded="true">Channels</button><button class="add" id="create-channel" type="button" title="Create Channel&hellip;" aria-label="Create Channel" aria-haspopup="dialog">+</button></h2><ul id="channels"></ul>
-    <h2><button class="section" type="button" data-section="dms" aria-expanded="true">Direct messages</button></h2><ul id="dms"></ul>
+    <h2 class="with-action"><button class="section" type="button" data-section="dms" aria-expanded="true">Direct messages</button><button class="add" id="new-direct" type="button" title="New direct message&hellip;" aria-label="New direct message" aria-haspopup="dialog" hidden>+</button></h2><ul id="dms"></ul>
+    <h2><button class="section" type="button" data-section="agentconvs" aria-expanded="false">Agent conversations</button></h2><ul id="agentconvs"></ul>
     <h2><button class="section" type="button" data-section="agents" aria-expanded="true">Agents</button></h2><ul id="agents"></ul>
   </aside>
   <div class="handle" id="sidebar-handle" role="separator" aria-orientation="vertical" aria-label="Resize the channel list" tabindex="0" title="Drag to resize, double-click to reset"></div>
@@ -471,6 +487,14 @@
     </div>
   </form>
 </dialog>
+<dialog id="direct-dialog" aria-labelledby="direct-title">
+  <div class="settings-box">
+    <div class="settings-head"><h1 id="direct-title">New direct message</h1></div>
+    <input id="direct-filter" type="search" placeholder="Filter agents" aria-label="Filter agents" autocomplete="off" spellcheck="false">
+    <ul id="direct-agents"></ul>
+    <div class="settings-actions"><button type="button" id="cancel-direct">Cancel</button></div>
+  </div>
+</dialog>
 <dialog id="raw-dialog" aria-labelledby="raw-title">
   <div class="settings-box">
     <div class="settings-head">
@@ -510,6 +534,8 @@ const state = {
   channels: [], agents: [], members: [],
   emptyDirects: new Map(),        // channel ID -> direct message opened from the sidebar that has no message yet
   status: { can_send: false, note: "" },
+  ambiguous: new Set(),           // short names that belong to more than one known agent
+  showAllConversations: false,    // agent conversations: also those not active within a day
   presence: new Map(),            // agent ID -> presence view
   detailAgent: null,              // agent ID whose recent activity is shown
   selected: null,                 // channel ID
@@ -848,6 +874,7 @@ function avatarFor(agentId, small = false) {
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DAY_MS = 24 * 3600 * 1000;
+const RECENT_CONVERSATION_MS = DAY_MS; // agent conversations active within this long show without "Show all"
 
 // The short time of the message column, in local time: "14:05" today, "Mon 14:05" within the
 // last 7 days, "24 Nov" earlier this year, "24 Nov 2025" before. Relative: "now", "5m", "2h", "3d".
@@ -1449,12 +1476,6 @@ function renderDetail() {
     el("h2", {}, "Recent activity"), ...(recent.length ? recent : [el("div", { class: "entry muted" }, "none")]));
 }
 
-// The two agents of a DM on a line each, so a long first name cannot hide the second.
-function pairLabel(channel) {
-  const [first, second] = dmAgents(channel).map(shortName);
-  return el("span", { class: "label pair" }, el("span", { class: "cut" }, first), el("span", { class: "cut" }, "\u2194 " + second));
-}
-
 function toggleFavourite(channelId) {
   if (!state.favourites.delete(channelId)) state.favourites.add(channelId);
   putPref("favourites", state.favourites);
@@ -1477,15 +1498,19 @@ $("channel-bell").addEventListener("click", () => state.selected && toggleSubscr
 
 const sectionButton = (section) => document.querySelector(`button.section[data-section="${section}"]`);
 
+// Agent conversations start folded, so the list of folded ids holds the id of the section when it
+// is open, not when it is folded.
+const AGENT_CONVERSATIONS_OPEN = "agentconvs-open";
+
 // Folds or unfolds a section's list as far as the markup goes; what a folded list still shows is up to its caller.
 function syncSection(section) {
-  const folded = state.collapsed.has(section);
+  const folded = section === "agentconvs" ? !state.collapsed.has(AGENT_CONVERSATIONS_OPEN) : state.collapsed.has(section);
   sectionButton(section).setAttribute("aria-expanded", String(!folded));
   return folded;
 }
 
-// Sections and owner groups share one list of folded ids; the groups' ids ("agents@<owner>",
-// "dms@<owner>") are those of the VS Code extension.
+// Sections and owner groups share one list of folded ids; the groups' ids ("agents@<owner>") are
+// those of the VS Code extension.
 function toggleFolded(id) {
   if (!state.collapsed.delete(id)) state.collapsed.add(id);
   putPref("collapsed", state.collapsed);
@@ -1495,7 +1520,8 @@ function toggleFolded(id) {
 }
 
 for (const button of document.querySelectorAll("button.section")) {
-  button.addEventListener("click", () => toggleFolded(button.dataset.section));
+  const { section } = button.dataset;
+  button.addEventListener("click", () => toggleFolded(section === "agentconvs" ? AGENT_CONVERSATIONS_OPEN : section));
 }
 
 // What the monitor counts unread in the channel: the messages after the shared read marker that
@@ -1512,6 +1538,7 @@ function countMessage(channel, message) {
   if (message.sequence > (channel.last_sequence || 0)) {
     if (readSequence(channel.id) >= (channel.last_sequence || 0)) channel.unread = 0;
     if (message.from !== state.status.agent) channel.unread = (channel.unread || 0) + 1;
+    if (message.time) channel.last_time = message.time;
   }
   channel.last_sequence = Math.max(channel.last_sequence || 0, message.sequence);
 }
@@ -1531,10 +1558,6 @@ function ownerGroup(id, label, items, render, keep) {
   return el("li", { class: "group" }, button, el("ul", {}, ...shown.map(render)));
 }
 
-function dmGroups(channels) {
-  return groupBy([...channels].sort(dmByOwner), dmOwners).map(({ key, items }) => ownerGroup("dms@" + key, key || "(no owner)", items, channelItem, keptWhenFolded));
-}
-
 function fillSection(section, channels, emptyText, render = (list) => list.map(channelItem)) {
   const folded = syncSection(section);
   const shown = folded ? channels.filter(keptWhenFolded) : channels;
@@ -1544,7 +1567,19 @@ function fillSection(section, channels, emptyText, render = (list) => list.map(c
 const bellGlyph = (subscribed) => (subscribed ? "\u{1F514}" : "\u{1F515}");
 const bellTitle = (subscribed) => (subscribed ? "Subscribed: every new message notifies. Click to unsubscribe" : "Subscribe: notify for every new message here");
 
+// A DM between two other agents: "a \u21c4 b", how long ago and the unread count as plain text. No
+// star or bell: they are not the owner's conversations, and the room goes to the names.
+function agentConversationItem(channel) {
+  const unread = unreadCount(channel);
+  const agents = dmAgents(channel);
+  const since = channel.last_time ? shortTime(channel.last_time, Date.now(), true) : "";
+  return el("li", { class: "item direct" + (channel.id === state.selected ? " selected" : ""), title: agents.join(" \u21c4 "), onclick: () => select(channel.id) },
+    el("span", { class: "label" }, agents.map((id) => displayName(id, state.ambiguous)).join(" \u21c4 ")),
+    el("span", { class: "when" }, since), el("span", { class: "unread-slot" }, unread ? el("span", { class: "unread quiet" }, String(unread)) : ""));
+}
+
 function channelItem(channel) {
+  if (channel.kind === "dm" && !isOwnDirect(channel)) return agentConversationItem(channel);
   const unread = unreadCount(channel);
   const favourite = state.favourites.has(channel.id);
   const star = el("button", { type: "button", class: "star" + (favourite ? " on" : ""), "data-channel": channel.id, title: favourite ? "Remove from Favourites" : "Add to Favourites", "aria-label": "Favourite", "aria-pressed": String(favourite),
@@ -1552,8 +1587,37 @@ function channelItem(channel) {
   const subscribed = state.subscribed.has(channel.id);
   const bell = el("button", { type: "button", class: "bell" + (subscribed ? " on" : ""), "data-channel": channel.id, title: bellTitle(subscribed), "aria-label": "Notifications", "aria-pressed": String(subscribed),
     onclick: (event) => { event.stopPropagation(); toggleSubscription(channel.id); } }, bellGlyph(subscribed));
-  return el("li", { class: "item" + (channel.id === state.selected ? " selected" : "") + (isUnseen(channel) ? " has-unread" : ""), title: (channel.kind === "dm" ? dmAgents(channel).join(" \u2194 ") : describeChannel(channel)) + (channel.description ? ": " + channel.description : ""), onclick: () => select(channel.id) },
-    channel.kind === "dm" ? pairLabel(channel) : el("span", { class: "label" }, describeChannel(channel)), unread ? el("span", { class: "unread" }, String(unread)) : "", bell, star);
+  const classes = "item" + (channel.id === state.selected ? " selected" : "") + (isUnseen(channel) ? " has-unread" : "");
+  if (channel.kind !== "dm") {
+    return el("li", { class: classes, title: describeChannel(channel) + (channel.description ? ": " + channel.description : ""), onclick: () => select(channel.id) },
+      el("span", { class: "label" }, describeChannel(channel)), unread ? el("span", { class: "unread" }, String(unread)) : "", bell, star);
+  }
+  // The owner's own DM is one line: the other agent's state dot and name, its owner dimmed where
+  // the name alone is ambiguous, the unread count in a column of its own.
+  const other = otherAgent(channel);
+  const owner = state.ambiguous.has(shortName(other)) ? [el("span", { class: "muted state" }, "\u00b7 " + ownerOf(other))] : [];
+  return el("li", { class: classes + " direct", title: other, onclick: () => select(channel.id) },
+    el("span", { class: "agent-line" }, el("span", { class: "dot " + stateClass(presenceOf(other).state) }), el("span", { class: "label" }, shortName(other)), ...owner),
+    el("span", { class: "unread-slot" }, unread ? el("span", { class: "unread" }, String(unread)) : ""), bell, star);
+}
+
+// Agent conversations: the DMs between two other agents, folded until opened, counted in the
+// heading. Those active within a day show, the rest after "Show all"; the open one always shows.
+function renderAgentConversations(conversations) {
+  const folded = syncSection("agentconvs");
+  sectionButton("agentconvs").textContent = "Agent conversations (" + conversations.length + ")";
+  const recent = conversations.filter((channel) => Date.now() - lastActivity(channel) < RECENT_CONVERSATION_MS);
+  const shown = conversations.filter((channel) => channel.id === state.selected || (!folded && (state.showAllConversations || recent.includes(channel))));
+  const toggle = !folded && recent.length < conversations.length
+    ? [el("li", { class: "show-all", onclick: () => { state.showAllConversations = !state.showAllConversations; renderSidebar(); } }, state.showAllConversations ? "Show recent only" : "Show all")]
+    : [];
+  $("agentconvs").replaceChildren(...shown.map(channelItem), ...toggle, ...(folded || conversations.length ? [] : [el("li", { class: "empty" }, "none")]));
+}
+
+// The owner's direct messages, one line each, and a "+" that picks any agent to talk to.
+function renderDirects(own) {
+  fillSection("dms", own, "none yet");
+  $("new-direct").hidden = !state.status.can_send;
 }
 
 function agentItem(agent) {
@@ -1572,7 +1636,10 @@ function renderSidebar() {
   fillSection("favourites", favourites);
   // A favourite stays in its own section too.
   fillSection("channels", state.channels.filter((c) => c.kind !== "dm"));
-  fillSection("dms", state.channels.filter((c) => c.kind === "dm"), "none yet", dmGroups);
+  state.ambiguous = ambiguousNames(state.agents.map((agent) => agent.id));
+  const directs = state.channels.filter((c) => c.kind === "dm").sort(byActivity);
+  renderDirects(directs.filter(isOwnDirect));
+  renderAgentConversations(directs.filter((channel) => !isOwnDirect(channel)));
   // The monitor's own identity is us: listing it says nothing.
   const agents = state.agents.filter((a) => a.id !== state.status.agent);
   const groups = groupBy(agents.sort((a, b) => byOwner(a.id, b.id)), (agent) => ownerOf(agent.id));
@@ -1691,6 +1758,38 @@ $("channel-form").addEventListener("submit", async (event) => {
     select(id);
   }
 });
+
+// The agent picker of "+": every agent of the directory but the monitor's own and the removed
+// ones, filtered by what is typed; picking one opens the conversation with the composer ready.
+function renderDirectPicker() {
+  const needle = $("direct-filter").value.trim().toLowerCase();
+  const candidates = state.agents.filter((agent) => !agent.removed && agent.id !== state.status.agent && agent.id.toLowerCase().includes(needle))
+    .map((agent) => agent.id).sort(byOwner);
+  $("direct-agents").replaceChildren(...(candidates.length
+    ? candidates.map((id) => el("li", {}, el("button", { type: "button", onclick: () => pickDirect(id) },
+      el("span", { class: "dot " + stateClass(presenceOf(id).state) }), el("span", { class: "cut" }, displayName(id, state.ambiguous)), el("span", { class: "muted cut" }, id))))
+    : [el("li", { class: "empty" }, "no agent matches")]));
+}
+
+async function pickDirect(agentId) {
+  $("direct-dialog").close();
+  setOverlay("sidebar", false);
+  await openDirect(agentId);
+  document.forms.composer.text.focus();
+}
+
+$("new-direct").addEventListener("click", () => {
+  $("direct-filter").value = "";
+  renderDirectPicker();
+  $("direct-dialog").showModal();
+  $("direct-filter").focus();
+});
+$("direct-filter").addEventListener("input", renderDirectPicker);
+$("direct-filter").addEventListener("keydown", (event) => {
+  if (event.key === "Enter") $("direct-agents").querySelector("button")?.click();
+});
+$("cancel-direct").addEventListener("click", () => $("direct-dialog").close());
+$("direct-dialog").addEventListener("click", (event) => { if (event.target === $("direct-dialog")) $("direct-dialog").close(); });
 
 function renderHeader() {
   const channel = channelById(state.selected);
@@ -1865,22 +1964,38 @@ function dmAgents(channel) {
   return [...(channel.agents || channel.name.split(" + "))].sort(byOwner);
 }
 
-// The group a DM is listed in: its owner, or both owners when the agents belong to two.
-function dmOwners(channel) {
-  return [...new Set(dmAgents(channel).map(ownerOf))].join(" \u2194 ");
+// A DM the monitor's own agent is a party of: the owner's conversations, as opposed to those of two
+// other agents, which the monitor only reads. Without an identity none is.
+function isOwnDirect(channel) {
+  const self = state.status.agent;
+  return channel.kind === "dm" && Boolean(self) && dmAgents(channel).includes(self);
 }
 
-// Orders DMs by their owner group, then by their agents.
-function dmByOwner(a, b) {
-  const group = dmOwners(a).localeCompare(dmOwners(b));
-  if (group !== 0) return group;
-  const x = dmAgents(a);
-  const y = dmAgents(b);
-  for (let i = 0; i < Math.min(x.length, y.length); i++) {
-    const order = byOwner(x[i], y[i]);
-    if (order !== 0) return order;
-  }
-  return x.length - y.length;
+// The agent on the other side of an own DM.
+function otherAgent(channel) {
+  return dmAgents(channel).find((id) => id !== state.status.agent) || state.status.agent;
+}
+
+// When the channel last had a message, in milliseconds; 0 for a channel without a time.
+function lastActivity(channel) {
+  return Date.parse(channel.last_time) || 0;
+}
+
+// Orders channels by their newest message, newest first; where no time is known the sequence decides.
+function byActivity(a, b) {
+  return lastActivity(b) - lastActivity(a) || (b.last_sequence || 0) - (a.last_sequence || 0);
+}
+
+// The short names that belong to more than one known agent ("dk2@stealth" and "dk2@gentoobox").
+function ambiguousNames(agentIds) {
+  const idsByName = new Map();
+  for (const id of agentIds) idsByName.set(shortName(id), (idsByName.get(shortName(id)) || new Set()).add(id));
+  return new Set([...idsByName].filter(([, ids]) => ids.size > 1).map(([name]) => name));
+}
+
+// An agent's short name, with " \u00b7 owner" only where the name alone does not say which agent.
+function displayName(agentId, ambiguous) {
+  return ambiguous.has(shortName(agentId)) ? shortName(agentId) + " \u00b7 " + ownerOf(agentId) : shortName(agentId);
 }
 
 // Splits an ordered list into runs with the same key, keeping the order.
