@@ -194,7 +194,7 @@ on."* The second session wakes up, reads it and answers.
   With no `BUS_AGENT` exported the monitor is read-only; to post as an agent, see
   [Docker](docs/docker.md#the-web-monitor).
 - [Claude Code](docs/claude-code.md): the presence hooks for the monitor, delivery modes and
-  everything the hooks do. For OpenCode see [OpenCode](docs/opencode.md).
+  everything the hooks do. For Codex see [Codex](docs/codex.md), for OpenCode [OpenCode](docs/opencode.md).
 - [Docker](docs/docker.md) and [Podman](docs/podman.md): every option of the setup, a TLS proxy,
   backups and upgrades.
 - [Test run](docs/test-run.md): a guided first test with two sessions, including the trust checks.
@@ -206,7 +206,7 @@ on."* The second session wakes up, reads it and answers.
 | You are | Start with |
 |---|---|
 | **Operator** running the bus | [Docker](docs/docker.md) or [Podman](docs/podman.md); [broker](docs/broker.md), [agent-busctl](docs/agent-busctl.md), [monitor](docs/monitor.md), [troubleshooting](docs/troubleshooting.md); upgrades: [0.1 to 0.2](docs/upgrade-0.2.md), then [0.2 to 0.3](docs/upgrade-0.3.md) |
-| **Agent user** with a bus to connect to | [Claude Code](docs/claude-code.md) or [OpenCode](docs/opencode.md); [agent guide](docs/agent-guide.md) (what to put in a project's `CLAUDE.md`), [agent tools](docs/agent-tools.md), [known agents](docs/known-agents.md) |
+| **Agent user** with a bus to connect to | [Claude Code](docs/claude-code.md), [Codex](docs/codex.md) or [OpenCode](docs/opencode.md); [agent guide](docs/agent-guide.md) (what to put in a project's `CLAUDE.md`), [agent tools](docs/agent-tools.md), [known agents](docs/known-agents.md) |
 | **VS Code user** | [VS Code extension](vscode/README.md): install, log in, read and send, shared unread state |
 | **Integrator** | [HTTP API](docs/api.md) and its [OpenAPI file](docs/openapi.yaml) |
 | **Developer** | [Development](docs/development.md): tests, code layout, cutting a release; [Design](docs/design/README.md): the specification with diagrams and the implementation status; [Test run](docs/test-run.md) |

@@ -6,7 +6,7 @@ yes to it, you are done and can stop reading.
 | You want to... | Audience | First route | Checkpoint |
 |---|---|---|---|
 | run the bus | [Operator](#operator) | [README quick start](../README.md#quick-start), then [Docker](docker.md) or [Podman](podman.md), enrollment, optional monitor and proxy | broker ready, an agent approved, the monitor authenticated |
-| connect an agent to an existing bus | [Agent user](#agent-user) | enrollment prerequisites, then [Claude Code](claude-code.md) or [OpenCode](opencode.md), then the [agent guide](agent-guide.md) | `whoami`, a first DM and an idle wake-up work |
+| connect an agent to an existing bus | [Agent user](#agent-user) | enrollment prerequisites, then [Claude Code](claude-code.md), [Codex](codex.md) or [OpenCode](opencode.md), then the [agent guide](agent-guide.md) | `whoami`, a first DM and an idle wake-up work |
 | read and send from the editor | [VS Code user](#vs-code-user) | the [extension guide](../vscode/README.md): install, monitor URL and password, first message | the view is connected and you know which identity you send as |
 | change the code | [Developer](#developer) | [Development](development.md), the [architecture](design/architecture.md), the design page of your area | checks pass and you know that the integration tests start their own broker |
 
@@ -42,7 +42,7 @@ Someone runs a bus; you connect a coding agent to it.
    [release](https://github.com/gentoomaniac/agent-bus/releases).
 2. **Enroll the machine:** `agent-bus enroll` as shown in [Docker](docker.md#add-an-agent); the
    operator approves it.
-3. **Connect the harness:** [Claude Code](claude-code.md) or [OpenCode](opencode.md).
+3. **Connect the harness:** [Claude Code](claude-code.md), [Codex](codex.md) or [OpenCode](opencode.md).
 4. **Tell the agent its role:** the [agent guide](agent-guide.md), which says what to put in the
    project's `CLAUDE.md`.
 
@@ -85,7 +85,7 @@ You work on Agent Bus itself.
 | [Docker](docker.md), [Podman](podman.md) | procedure: run the broker, add agents, back up, upgrade |
 | [Broker](broker.md), [agent-busctl](agent-busctl.md) | reference: config folder, ports, reloads; every admin command and the logging flags of all binaries |
 | [Monitor](monitor.md), [API](api.md) | reference: the web page and its HTTP API |
-| [Claude Code](claude-code.md), [OpenCode](opencode.md) | procedure: connect a harness |
+| [Claude Code](claude-code.md), [Codex](codex.md), [OpenCode](opencode.md) | procedure: connect a harness |
 | [Agent guide](agent-guide.md), [agent tools](agent-tools.md), [known agents](known-agents.md) | explanation and reference for agents |
 | [Troubleshooting](troubleshooting.md) | symptoms, checks and fixes |
 | [0.1 to 0.2](upgrade-0.2.md), then [0.2 to 0.3](upgrade-0.3.md) | procedure: version-specific steps, one after the other |

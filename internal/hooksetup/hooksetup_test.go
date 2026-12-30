@@ -9,18 +9,18 @@ import (
 	"testing"
 )
 
-// docsSet is the JSON block of docs/claude-code.md section 3, the full configuration.
-func docsSet(t *testing.T) any {
+// docsSet is the first JSON block after a heading of a page in docs/.
+func docsSet(t *testing.T, page, heading string) any {
 	t.Helper()
-	doc, err := os.ReadFile("../../docs/claude-code.md")
+	doc, err := os.ReadFile("../../docs/" + page)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, section, found := strings.Cut(string(doc), "## 3. Add the presence hooks")
+	_, section, found := strings.Cut(string(doc), heading)
 	_, block, found2 := strings.Cut(section, "```json\n")
 	block, _, found3 := strings.Cut(block, "```")
 	if !found || !found2 || !found3 {
-		t.Fatal("docs/claude-code.md has no JSON block in section 3")
+		t.Fatalf("docs/%s has no JSON block after %q", page, heading)
 	}
 	var parsed any
 	if err := json.Unmarshal([]byte(block), &parsed); err != nil {
@@ -36,14 +36,22 @@ func mustMerge(t *testing.T, settings Settings, set []Event) {
 	}
 }
 
-func TestTheDocumentedConfigurationIsTheCanonicalSet(t *testing.T) {
-	settings := Settings{}
-	mustMerge(t, settings, Canonical)
-	data, _ := json.Marshal(settings)
-	var merged any
-	json.Unmarshal(data, &merged)
-	if !reflect.DeepEqual(merged, docsSet(t)) {
-		t.Errorf("docs/claude-code.md section 3 differs from hooksetup.Canonical:\n%s", data)
+func TestTheDocumentedConfigurationsAreTheHookSets(t *testing.T) {
+	for _, doc := range []struct {
+		page, heading string
+		set           []Event
+	}{
+		{"claude-code.md", "## 3. Add the presence hooks", Canonical},
+		{"codex.md", "## 2. Add the hooks", Codex},
+	} {
+		settings := Settings{}
+		mustMerge(t, settings, doc.set)
+		data, _ := json.Marshal(settings)
+		var merged any
+		json.Unmarshal(data, &merged)
+		if !reflect.DeepEqual(merged, docsSet(t, doc.page, doc.heading)) {
+			t.Errorf("docs/%s after %q differs from its hook set:\n%s", doc.page, doc.heading, data)
+		}
 	}
 }
 

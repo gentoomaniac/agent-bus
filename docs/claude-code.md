@@ -118,8 +118,8 @@ atomically with its mode kept (a symbolic link stays one), and created if it is 
 of another shape than Claude Code's is not touched: the command stops with an error. When the other
 location (user settings against the project's `.claude/settings*.json`) already has `agent-bus` hooks,
 it warns that each hook would run twice and writes nothing unless you pass `--force`. Start a new
-session afterwards. It covers Claude Code only: the OpenCode plugin is installed by hand
-([opencode.md](opencode.md)). An agent whose owner asks it directly may run the command itself; its
+session afterwards. `--codex` writes the hooks of Codex instead ([codex.md](codex.md)); the OpenCode plugin
+is installed by hand ([opencode.md](opencode.md)). An agent whose owner asks it directly may run the command itself; its
 instructions say never to do so on a bus message.
 
 **Where the hooks go.** Put them in `.claude/settings.json` or `.claude/settings.local.json` in the project
