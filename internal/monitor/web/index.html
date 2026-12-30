@@ -147,7 +147,14 @@
   .agent-line .state { flex: none; padding-left: 6px; white-space: nowrap; }
   .agent-sub { margin-left: var(--sub-indent); font-size: var(--font-s); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .agent-sub.warn, #agent-detail .entry.warn { color: var(--warn); }
+  .waiting-badge { flex: none; margin-left: 6px; padding: 0 6px; border: 1px solid var(--border); border-radius: 9px; font-size: var(--font-xs); color: var(--muted); white-space: nowrap; }
+  .waiting-badge.open { border-color: var(--accent); color: var(--accent); }
   #agent-detail { border-top: 1px solid var(--border); padding-bottom: 12px; }
+  #agent-detail button.waiting-item { all: unset; display: flex; gap: 6px; box-sizing: border-box; width: 100%; padding: 2px 12px; font-size: var(--font-s); cursor: pointer; }
+  #agent-detail button.waiting-item:hover { background: var(--hover); }
+  #agent-detail button.waiting-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  #agent-detail .waiting-item .title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #agent-detail .waiting-item .muted { flex: none; white-space: nowrap; }
   #agent-detail .entry { padding: 2px 12px; font-size: var(--font-s); overflow-wrap: anywhere; }
   h2.cut { display: block; }
   .unread { background: var(--mention); color: var(--mention-text); border-radius: 9px; padding: 0 6px; font-size: var(--font-xs); font-weight: 600; }
@@ -669,6 +676,7 @@ const state = {
   ambiguous: new Set(),           // short names that belong to more than one known agent
   showAllConversations: false,    // agent conversations: also those not active within a day
   presence: new Map(),            // agent ID -> presence view
+  waiting: new Map(),             // agent ID -> what it has not answered (/api/v1/waiting), read for the agent whose panel is open
   detailAgent: null,              // agent ID whose recent activity is shown
   selected: null,                 // channel ID
   messages: new Map(),            // channel ID -> messages ordered by sequence, once loaded: a tail, older pages load on demand
@@ -1514,6 +1522,7 @@ async function refresh() {
   renderMembers();
   renderHeader();
   renderComposer();
+  loadWaiting();
 }
 
 // With a password set, the header says that the visitor is logged in and what the page sends as,
@@ -1640,10 +1649,43 @@ function presenceOf(agentId) {
 }
 
 // The agent's ID with its status dot and state.
-function agentLine(agentId, view) {
+function agentLine(agentId, view, ...extra) {
   return el("span", { class: "agent-line", title: agentId + ": " + view.state },
     el("span", { class: "tile-wrap" }, el("span", { class: "dot " + stateClass(view.state) }), avatarFor(agentId, true)), el("span", { class: "label" }, shortName(agentId)),
-    el("span", { class: "muted state" }, view.state));
+    el("span", { class: "muted state" }, view.state), ...extra);
+}
+
+// What an agent has not answered (docs/api.md, "Waiting on"). The row's badge is "2 waiting", or
+// "1 stale" alone when only requests older than a day are left (the tooltip and the panel say
+// more); it is quiet, and takes the accent only while something not stale waits. Mirrors
+// vscode/src/waiting.ts.
+function waitingBadgeText(waiting) {
+  return waiting.count ? waiting.count + " waiting" : waiting.stale + " stale";
+}
+
+function waitingTitle(waiting) {
+  const parts = [];
+  if (waiting.count) parts.push(waiting.count + " waiting for an answer, the oldest " + shortTime(waiting.oldest, Date.now(), true) + (waiting.acked ? ", " + waiting.acked + " on it" : ""));
+  if (waiting.stale) parts.push(waiting.stale + " older than a day");
+  return parts.join("; ");
+}
+
+function waitingBadge(view) {
+  if (!view.waiting) return [];
+  return [el("span", { class: "waiting-badge" + (view.waiting.count ? " open" : ""), title: waitingTitle(view.waiting) }, waitingBadgeText(view.waiting))];
+}
+
+// "14:32" for a time today, else "3d ago".
+function contactAt(time) {
+  return new Date(time).toDateString() === new Date().toDateString() ? shortTime(time, Date.now(), false) : shortTime(time, Date.now(), true) + " ago";
+}
+
+// The newer of the last heartbeat and the last message, with the message when it is an older one.
+function lastContactText(contact) {
+  const times = [contact.heartbeat, contact.message].filter(Boolean).sort((a, b) => new Date(b) - new Date(a));
+  if (!times.length) return "";
+  const text = "Last contact " + contactAt(times[0]);
+  return contact.message && contact.message !== times[0] ? text + " \u00b7 last message " + contactAt(contact.message) : text;
 }
 
 // The context size, "N workers" and what the agent is doing, with how long.
@@ -1688,9 +1730,49 @@ function agentSummary(view) {
   return el("div", {}, summary, ...warnings);
 }
 
+// Both times of the last contact in full, for a tooltip.
+function lastContactTitle(contact) {
+  const full = (time) => new Date(time).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "medium" });
+  return [contact.heartbeat && "last heartbeat " + full(contact.heartbeat), contact.message && "last message " + full(contact.message)].filter(Boolean).join("\n");
+}
+
+// The "Waiting on" part of an agent's panel: the open requests, then those older than a day. A
+// title is a peer's text, so it only ever goes in as text.
+function waitingList(view) {
+  const items = view.waiting && state.waiting.get(view.agent);
+  if (!items || !items.length) return [];
+  const row = (item) => el("button", { class: "waiting-item", type: "button", title: item.title || item.type, onclick: () => openWaiting(item) },
+    el("span", { class: "muted" }, shortName(item.from)), el("span", { class: "title" }, item.title || item.type),
+    ...(item.acked ? [el("span", { class: "muted" }, "on it")] : []), el("span", { class: "muted" }, shortTime(item.time, Date.now(), true)));
+  const open = items.filter((item) => !item.stale), stale = items.filter((item) => item.stale);
+  return [el("h2", {}, "Waiting on"), ...open.map(row), ...(stale.length ? [el("div", { class: "entry muted" }, "Older than a day"), ...stale.map(row)] : [])];
+}
+
+function openWaiting(item) {
+  if (phone.matches) { state.detailAgent = null; renderDetail(); }
+  openMessage(item);
+}
+
+// Reads the list of the agent whose panel is open, when the presence says it waits.
+async function loadWaiting() {
+  const agent = state.detailAgent;
+  if (!agent) return;
+  if (!presenceOf(agent).waiting) {
+    if (state.waiting.delete(agent)) renderDetail();
+    return;
+  }
+  try {
+    state.waiting.set(agent, (await api("/api/v1/waiting?agent=" + encodeURIComponent(agent))).items);
+  } catch (error) {
+    return; // the next refresh tries again
+  }
+  if (state.detailAgent === agent) renderDetail();
+}
+
 function showDetail(agentId) {
   state.detailAgent = agentId;
   renderDetail();
+  loadWaiting();
 }
 
 function renderDetail() {
@@ -1710,6 +1792,8 @@ function renderDetail() {
     ...(view.no_hooks ? [el("div", { class: "entry warn" }, noHooksLong)] : []),
     ...(view.wake ? [el("div", { class: "entry" + (wakeWarning(view) ? " warn" : "") }, wakeDetail(view.wake))] : []),
     ...(view.pending ? [el("div", { class: "entry" }, view.pending + " unread targeted")] : []),
+    ...(view.last_contact && lastContactText(view.last_contact) ? [el("div", { class: "entry", title: lastContactTitle(view.last_contact) }, lastContactText(view.last_contact))] : []),
+    ...waitingList(view),
     ...(workers.length ? [el("h2", {}, "Workers"), ...workers] : []),
     el("h2", {}, "Recent activity"), ...(recent.length ? recent : [el("div", { class: "entry muted" }, "none")]));
 }
@@ -1873,7 +1957,7 @@ function agentItem(agent) {
   }
   const view = presenceOf(agent.id);
   return el("li", { class: "item", title: agent.fingerprint, onclick: () => { showDetail(agent.id); openDirect(agent.id); } },
-    el("div", {}, agentLine(agent.id, view), agentSummary(view)));
+    el("div", {}, agentLine(agent.id, view, ...waitingBadge(view)), agentSummary(view)));
 }
 
 function renderSidebar() {
@@ -1891,12 +1975,14 @@ function renderSidebar() {
   const byId = new Map(agents.map((agent) => [agent.id, agent]));
   const shown = visibleAgents([...byId.keys()], settings.showOffline);
   const groups = groupBy(shown.map((id) => byId.get(id)), (agent) => ownerOf(agent.id));
-  const offlineCount = agents.filter((agent) => isOffline(agent.id)).length;
-  const toggle = offlineCount ? [el("li", { class: "show-all" }, el("button", { type: "button", onclick: () => {
+  const offline = agents.filter((agent) => isOffline(agent.id));
+  // Hidden offline agents stay hidden, but the row says when some of them have unanswered requests.
+  const offlineWaiting = offline.filter((agent) => presenceOf(agent.id).waiting?.count).length;
+  const toggle = offline.length ? [el("li", { class: "show-all" }, el("button", { type: "button", onclick: () => {
     changeSettings({ showOffline: !settings.showOffline });
     // The list was rebuilt: keep the keyboard on the button that moved.
     document.querySelector("#agents li.show-all button")?.focus();
-  } }, settings.showOffline ? "Hide offline" : `Show ${offlineCount} offline`))] : [];
+  } }, settings.showOffline ? "Hide offline" : `Show ${offline.length} offline` + (offlineWaiting ? ` (${offlineWaiting} waiting)` : "")))] : [];
   const empty = agents.length ? (shown.length ? [] : ["no agents online"]) : ["no agents registered"];
   $("agents").replaceChildren(...groups.map(({ key, items }) => ownerGroup("agents@" + key, key || "(no owner)", items, agentItem, () => false)),
     ...empty.map((text) => el("li", { class: "empty" }, text)), ...toggle);
