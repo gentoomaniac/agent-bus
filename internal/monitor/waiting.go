@@ -26,8 +26,7 @@ const maxTitleRunes = 120
 // ErrUnknownAgent is returned for an agent the registry does not list.
 var ErrUnknownAgent = errors.New("unknown agent")
 
-// replyKey is the reply one agent sent to one message; its value in index.replies is replyAck or
-// replyAnswer.
+// replyKey is the reply one agent sent to one message.
 type replyKey struct {
 	to   [16]byte
 	from uint32
@@ -38,8 +37,27 @@ const (
 	replyAnswer uint8 = 2
 )
 
+// replyRows counts the rows that back one replyKey, by strength. An ack and an answer share the
+// key and the strongest wins, so dropping one row must not drop the key while another backs it.
+type replyRows struct {
+	acks, answers uint32
+}
+
+// strongest is the reply the key stands for, 0 when no row backs it.
+func (rows replyRows) strongest() uint8 {
+	switch {
+	case rows.answers > 0:
+		return replyAnswer
+	case rows.acks > 0:
+		return replyAck
+	}
+	return 0
+}
+
 // replyCode says whether the row is the ack or the answer to a message, and 0 for any other. Only
-// a verified row counts, so a forged answer clears nothing.
+// a verified row counts, so a forged answer clears nothing. track counts only verified rows, so
+// forget must too: an unverified row that shared the key would otherwise take away the count of a
+// verified one.
 func (index *index) replyCode(entry row) uint8 {
 	if entry.replyTo == [16]byte{} || verifications[entry.status] != Verified {
 		return 0
@@ -65,7 +83,13 @@ func (index *index) track(entry row) {
 	}
 	if code := index.replyCode(entry); code != 0 {
 		key := replyKey{entry.replyTo, entry.from}
-		index.replies[key] = max(index.replies[key], code)
+		rows := index.replies[key]
+		if code == replyAnswer {
+			rows.answers++
+		} else {
+			rows.acks++
+		}
+		index.replies[key] = rows
 		return
 	}
 	if entry.id == [16]byte{} || !slices.Contains(envelope.ResponseBearingTypes, index.names.str(entry.kind)) {
@@ -102,7 +126,7 @@ func (index *index) waitingOn(agent string, now time.Time) []waitingItem {
 			continue
 		}
 		entry, found := index.find(at.channel, at.sequence)
-		reply := index.replies[replyKey{ask, id}]
+		reply := index.replies[replyKey{ask, id}].strongest()
 		if !found || reply == replyAnswer {
 			continue
 		}

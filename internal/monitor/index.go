@@ -44,9 +44,9 @@ type index struct {
 	byID     map[[16]byte]position
 
 	// What "waiting on" is derived from (waiting.go); only verified messages feed them.
-	replies  map[replyKey]uint8    // the strongest reply (replyAck, replyAnswer) one agent sent to one message
-	asked    map[uint32][][16]byte // by agent: the IDs of the response-bearing messages that name it, answered ones until the next look
-	lastSent map[uint32]int64      // by agent: the newest time of a verified message it sent
+	replies  map[replyKey]replyRows // the verified acks and answers one agent sent to one message
+	asked    map[uint32][][16]byte  // by agent: the IDs of the response-bearing messages that name it, answered ones until the next look
+	lastSent map[uint32]int64       // by agent: the newest time of a verified message it sent
 }
 
 // position finds a row by its channel and sequence, which do not change when later messages are
@@ -59,7 +59,7 @@ type position struct {
 func newIndex() *index {
 	return &index{
 		names: newNames(), channels: map[string][]row{}, byID: map[[16]byte]position{},
-		replies: map[replyKey]uint8{}, asked: map[uint32][][16]byte{}, lastSent: map[uint32]int64{},
+		replies: map[replyKey]replyRows{}, asked: map[uint32][][16]byte{}, lastSent: map[uint32]int64{},
 	}
 }
 
@@ -169,7 +169,18 @@ func (index *index) forget(entry row) {
 		delete(index.byID, entry.id)
 	}
 	if code := index.replyCode(entry); code != 0 {
-		delete(index.replies, replyKey{entry.replyTo, entry.from})
+		key := replyKey{entry.replyTo, entry.from}
+		rows := index.replies[key]
+		if code == replyAnswer {
+			rows.answers--
+		} else {
+			rows.acks--
+		}
+		if rows == (replyRows{}) {
+			delete(index.replies, key)
+		} else {
+			index.replies[key] = rows
+		}
 	}
 }
 

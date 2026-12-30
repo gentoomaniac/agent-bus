@@ -337,3 +337,63 @@ func TestTheWaitingEndpointAndThePresenceEntryAnswerInJSON(t *testing.T) {
 		t.Errorf("unknown agent: status %d", response.StatusCode)
 	}
 }
+
+// twoReplies makes a request to the worker with an ack and an answer from it.
+func twoReplies() (request, ack, answer Message) {
+	request = say(boss, "request", epoch, worker)
+	ack = replyTo(say(worker, "ack", epoch.Add(time.Minute), boss), request)
+	answer = replyTo(say(worker, "answer", epoch.Add(2*time.Minute), boss), request)
+	return request, ack, answer
+}
+
+func TestRemovingTheAckKeepsTheAnswersClearing(t *testing.T) {
+	request, ack, answer := twoReplies()
+	index := indexOf(request, ack, answer)
+	index.remove(ack.Channel, ack.Sequence)
+	if got := waitingIDs(index, worker, epoch.Add(time.Hour)); len(got) != 0 {
+		t.Errorf("answered request waits again: %v", got)
+	}
+}
+
+func TestRemovingTheAnswerLeavesItOnItIfAnAckRemains(t *testing.T) {
+	request, ack, answer := twoReplies()
+	index := indexOf(request, ack, answer)
+	index.remove(answer.Channel, answer.Sequence)
+	got := index.waitingOn(worker, epoch.Add(time.Hour))
+	if len(got) != 1 || !got[0].acked {
+		t.Errorf("after removing the answer: %v, want the request on it", got)
+	}
+}
+
+func TestRemovingTheOnlyReplyOpensTheRequestAgain(t *testing.T) {
+	request, _, answer := twoReplies()
+	index := indexOf(request, answer)
+	index.remove(answer.Channel, answer.Sequence)
+	got := index.waitingOn(worker, epoch.Add(time.Hour))
+	if len(got) != 1 || got[0].acked {
+		t.Errorf("after removing the only reply: %v, want the request open", got)
+	}
+	if len(index.replies) != 0 {
+		t.Errorf("reply keys kept: %v", index.replies)
+	}
+}
+
+func TestRetentionDroppingTheAckKeepsTheAnswersClearing(t *testing.T) {
+	request, ack, answer := twoReplies()
+	index := indexOf(request, ack, answer)
+	index.dropBelow(answer.Sequence) // the request and the ack go; the answer stays
+	if len(index.replies) != 1 {
+		t.Errorf("reply keys: %v, want the answer's", index.replies)
+	}
+}
+
+func TestAnUnverifiedReplyNeverDeletesAVerifiedKey(t *testing.T) {
+	request, _, answer := twoReplies()
+	forged := replyTo(say(worker, "answer", epoch.Add(3*time.Minute), boss), request)
+	forged.Status = Rejected
+	index := indexOf(request, answer, forged)
+	index.remove(forged.Channel, forged.Sequence)
+	if got := waitingIDs(index, worker, epoch.Add(time.Hour)); len(got) != 0 {
+		t.Errorf("removing a forged row reopened the request: %v", got)
+	}
+}
