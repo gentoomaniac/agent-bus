@@ -349,7 +349,7 @@ export class ChatPanels implements vscode.Disposable {
   h1 { font-size: 1.1em; margin: 0; white-space: nowrap; }
   header .link { color: var(--vscode-textLink-foreground); background: transparent; padding: 0 4px; font-size: 0.9em; }
   header .link[aria-pressed="true"] { color: var(--vscode-foreground); border-bottom: 1px solid var(--vscode-focusBorder); }
-  .reply-to { display: block; max-width: 100%; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: 0.85em; font-family: var(--vscode-font-family); color: var(--vscode-descriptionForeground); background: transparent; }
+  .reply-to { display: block; max-width: 100%; margin: 1px 0 3px; padding: 0 0 0 6px; border-left: 2px solid var(--vscode-widget-border, var(--vscode-panel-border)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: 0.85em; font-family: var(--vscode-font-family); color: var(--vscode-descriptionForeground); background: transparent; }
   .reply-to .where { opacity: 0.8; }
   button.reply-to:hover:not(:disabled) { background: transparent; color: var(--vscode-textLink-foreground); }
   .reply-to .who { font-weight: 600; }
@@ -404,7 +404,7 @@ export class ChatPanels implements vscode.Disposable {
   .empty { padding: 12px; text-align: center; color: var(--vscode-descriptionForeground); }
   .flash { animation: flash 1.5s ease-out; }
   @keyframes flash { from { background: var(--vscode-editor-findMatchHighlightBackground); } to { background: transparent; } }
-  .message { display: flex; gap: 10px; padding: 6px 12px; font-family: var(--vscode-editor-font-family, var(--vscode-font-family)); font-size: var(--vscode-editor-font-size, inherit); }
+  .message { display: flex; gap: 10px; padding: 6px 12px; }
   .message.continued { padding-top: 0; }
   .body { flex: 1; min-width: 0; }
   .avatar, .avatar-gap { flex: none; width: var(--avatar); height: var(--avatar); }
@@ -422,20 +422,16 @@ export class ChatPanels implements vscode.Disposable {
   .dot.offline { background: transparent; border: 1px solid var(--vscode-disabledForeground); }
   .from { font-weight: bold; }
   .time { flex: none; font-size: 0.85em; font-family: var(--vscode-font-family); }
-  .box { position: relative; margin: 4px 0 0; border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); border-radius: 6px; line-height: 1.45; }
-  .box > .text { padding: 6px 10px; }
+  .box { position: relative; margin: 2px 0 0; line-height: 1.45; }
   /* Hidden by opacity, not visibility, so the keyboard still reaches the raw message button. */
-  .box .corner { position: absolute; top: 2px; right: 8px; display: flex; gap: 6px; align-items: center; opacity: 0; }
+  .box .corner { position: absolute; top: 0; right: 0; display: flex; gap: 6px; align-items: center; opacity: 0; }
   .box:hover .corner, .box:focus-within .corner { opacity: 1; }
   .raw { padding: 0 4px; font-family: var(--vscode-editor-font-family, monospace); font-size: 0.85em; color: var(--vscode-descriptionForeground); background: transparent; opacity: 0; }
   .message:hover .raw, .message:focus-within .raw, .box .raw { opacity: 1; }
   .raw:hover:not(:disabled) { color: var(--vscode-foreground); background: var(--vscode-toolbar-hoverBackground); }
   .raw:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
-  .section { display: grid; grid-template-columns: 3.5em 1fr; gap: 8px; padding: 6px 10px; }
-  .section + .section { border-top: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); }
-  .label { padding-top: 0.15em; font-family: var(--vscode-font-family); font-size: 0.7em; letter-spacing: 0.05em; text-transform: uppercase; color: var(--vscode-descriptionForeground); }
-  .badge { padding: 0 5px; border-radius: 3px; font-size: 0.8em; color: var(--vscode-descriptionForeground); border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); }
-  .badge.me { color: var(--vscode-foreground); border-color: var(--vscode-focusBorder); }
+  .badge { padding: 0 6px; border-radius: 4px; font-size: 0.8em; color: var(--vscode-descriptionForeground); background: var(--vscode-toolbar-hoverBackground); border: 1px solid var(--vscode-contrastBorder, transparent); }
+  .badge.me { color: var(--vscode-foreground); }
   .verified { color: var(--vscode-descriptionForeground); font-size: 0.85em; cursor: default; }
   .warning { color: var(--vscode-editorWarning-foreground); font-size: 0.85em; }
   .warning.rejected { color: var(--vscode-errorForeground); }

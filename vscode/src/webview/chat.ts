@@ -6,7 +6,7 @@ import { Chip, chipTerm, snippetParts, withChip } from "../search";
 import type { ChatState, FromWebview, ParentView, PresenceMark, SearchHitView, ToWebview } from "../protocol";
 import { avatarColor, initialsOf } from "../avatar";
 import { presenceClass } from "../presence";
-import { byOwner, groupBy, ownerOf, shortName } from "../names";
+import { ambiguousNames, byOwner, displayName, groupBy, ownerOf, shortName } from "../names";
 import { dayKey, dayLabel, shortTime } from "../time";
 import { isSeen } from "../viewport";
 import { ThreadRow, ThreadSummary, flatRows, quoteOf, summarizeThreads, threadHue, threadKeys, threadRows } from "../threads";
@@ -20,6 +20,7 @@ const STATUS_LABEL: Record<string, string> = { unknown_sender: "unknown sender",
 
 let state: ChatState | undefined;
 let presence = new Map<string, PresenceMark>(); // the page's checked copy of the state's presence
+let ambiguous = new Set<string>(); // short names of more than one known agent: those get their owner in a header
 const messages: Message[] = [];
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = ""): HTMLElementTagNameMap[K] {
@@ -193,10 +194,10 @@ membersToggle.addEventListener("click", () => {
 });
 
 // A sender, type or target in a header is a button: it adds its filter to the search and opens it.
-function renderTag(className: string, text: string, chip: Chip): HTMLElement {
+function renderTag(className: string, text: string, chip: Chip, tooltip = ""): HTMLElement {
   const button = el("button", className + " tag", text);
   button.type = "button";
-  button.title = "Search " + chipTerm(chip);
+  button.title = (tooltip ? tooltip + ": search " : "Search ") + chipTerm(chip);
   button.addEventListener("click", () => addSearchChip(chip));
   return button;
 }
@@ -205,7 +206,7 @@ function renderTag(className: string, text: string, chip: Chip): HTMLElement {
 function renderHeader(message: Message, newTag: string | undefined): HTMLElement {
   const header = el("div", "meta");
   header.append(renderDot(message.from ?? ""));
-  header.append(message.from ? renderTag("from", message.from, { key: "from", value: message.from }) : el("span", "from", "unknown sender"));
+  header.append(message.from ? renderTag("from", displayName(message.from, ambiguous), { key: "from", value: message.from }, message.from) : el("span", "from", "unknown sender"));
   if (message.type && message.type !== DEFAULT_TYPE) header.append(renderTag("badge", message.type, { key: "type", value: message.type }));
   for (const target of message.targets ?? []) header.append(renderTag(target === state?.self ? "badge me" : "badge", "→ " + target, { key: "targets", value: target }));
   if (message.status === "verified") {
@@ -223,15 +224,8 @@ function renderHeader(message: Message, newTag: string | undefined): HTMLElement
   return header;
 }
 
-// A row of the box: a small label on the left, the content on the right.
-function renderSection(label: string, content: HTMLElement): HTMLElement {
-  const section = el("div", "section");
-  section.append(el("span", "label", label), content);
-  return section;
-}
-
-// With a title the box has a label column, TITLE and TEXT split by a divider; without one it holds
-// the text alone. A follow-up of a group has no header, so its time and raw message button sit in the box's corner.
+// The title in bold above the text. A follow-up of a group has no header, so its time and raw
+// message button sit in the box's corner.
 function renderBox(message: Message, continued: boolean): HTMLElement {
   const box = el("div", "box");
   if (continued) {
@@ -239,13 +233,8 @@ function renderBox(message: Message, continued: boolean): HTMLElement {
     corner.append(renderTime(message, "time"), renderRawButton(message));
     box.append(corner);
   }
-  if (message.title) {
-    box.classList.add("labelled");
-    box.append(renderSection("Title", el("div", "title", message.title)));
-    if (message.text) box.append(renderSection("Text", el("div", "text", message.text)));
-  } else {
-    box.append(el("div", "text", message.text ?? ""));
-  }
+  if (message.title) box.append(el("div", "title", message.title));
+  if (message.text || !message.title) box.append(el("div", "text", message.text ?? ""));
   return box;
 }
 
@@ -266,7 +255,7 @@ function renderQuote(parent: ParentView, title: string, label: string, onClick: 
   const line = onClick ? el("button", "reply-to") : el("div", "reply-to");
   if (line instanceof HTMLButtonElement) line.type = "button";
   line.title = title;
-  line.append("↳ ", el("span", "who", shortName(parent.from ?? "?")));
+  line.append("↳ ", el("span", "who", parent.from ? displayName(parent.from, ambiguous) : "?"));
   if (parent.where) line.append(el("span", "where", " in " + parent.where));
   line.append(" ", renderTime(parent, "time"), " " + quote);
   if (onClick) {
@@ -425,6 +414,7 @@ function render(first = false): void {
   const fromBottom = heldFromBottom ?? list.scrollHeight - list.scrollTop;
   heldFromBottom = undefined;
   seenObserver.disconnect();
+  ambiguous = ambiguousNames([state.self, ...state.members, ...messages.flatMap((message) => (message.from ? [message.from] : []))]);
   list.replaceChildren();
   if (state.hasOlder) {
     const older = el("button", "older", olderButtonText(state.olderError));
