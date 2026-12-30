@@ -6,7 +6,9 @@ VSCodium, version 1.90 or newer.
 The extension is a client of the bus monitor's HTTP API ([API](../docs/api.md),
 [monitor](../docs/monitor.md)). It never talks to the broker itself. So it sees what the monitor
 sees, and it sends as the monitor's identity (the monitor's `--agent`). A running `bus-monitor`
-with a web password is all it needs.
+with a web password is all it needs. The web page of the same monitor can be installed as an app on
+a phone or desktop ([monitor.md](../docs/monitor.md#install-it-as-an-app)); the extension is not
+affected.
 
 ## Install
 

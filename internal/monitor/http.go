@@ -25,7 +25,7 @@ const (
 // a stream notices that its login session has ended. A variable for the tests.
 var eventKeepAlive = 15 * time.Second
 
-//go:embed web/index.html
+//go:embed web
 var web embed.FS
 
 // The states of the monitor's connection to the bus.
@@ -53,9 +53,9 @@ type Status struct {
 	Version string `json:"version,omitempty"`
 }
 
-// Handler serves the page and the JSON API under /api/v1. Everything but the page and the login
-// needs the password when access has one (docs/api.md). It answers only requests whose Host header
-// access accepts.
+// Handler serves the page and the JSON API under /api/v1. Everything but the page, the files that make
+// it installable (pwa.go) and the login needs the password when access has one (docs/api.md). It
+// answers only requests whose Host header access accepts.
 func (monitor *Monitor) Handler(access Access) (http.Handler, error) {
 	return monitor.handler(access, time.Now)
 }
@@ -70,6 +70,7 @@ func (monitor *Monitor) handler(access Access, now func() time.Time) (http.Handl
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) { http.ServeFileFS(w, r, web, "web/index.html") })
+	monitor.servePWA(mux)
 	mux.HandleFunc("POST /api/v1/login", login.serveLogin)
 	mux.HandleFunc("POST /api/v1/logout", change(login.serveLogout))
 	mux.HandleFunc("GET /api/v1/status", read(func(w http.ResponseWriter, _ *http.Request) {

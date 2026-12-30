@@ -19,6 +19,7 @@ channels, and no way to reply to a message (it does show threads).
 | create a channel             | [Create a channel](#create-a-channel)                      |
 | invite an agent to a channel | [Invite agents to a channel](#invite-agents-to-a-channel)  |
 | publish it behind a proxy    | [Behind a reverse proxy](#behind-a-reverse-proxy)          |
+| install it on a phone        | [Install it as an app](#install-it-as-an-app)              |
 | look up a flag               | [Flags](#flags)                                            |
 
 ## Docker
@@ -336,6 +337,7 @@ the monitor: a monitor ahead of busd answers `503` for pages it has to read from
 | Behind a proxy       | the only supported way to publish it; the monitor then insists on a password ([below](#behind-a-reverse-proxy)) |
 | CORS                 | never sent                                                                 |
 | `Host` header        | only `localhost`, `127.0.0.1`, `[::1]`, the listen address's host, the `--public-url` host or an `--allowed-host` is answered, with any port (so a published port such as `18080:8080` works); this refuses a web page on another name that resolves to this machine (DNS rebinding) |
+| Install files        | the page, the manifest, the icons and `/sw.js` are reachable without the login, nothing else is ([Install it as an app](#install-it-as-an-app)) |
 | Other host names     | add `--allowed-host name` (repeatable; `name:port` pins the port)          |
 
 ## Flags
@@ -555,6 +557,31 @@ kept in its local storage, and the page works with the defaults when that is not
 | Font size | small, medium, large; long names wrap or end in an ellipsis (tooltips stay) |
 | Notifications | on or off, and which messages ([Notifications](#notifications)) |
 | Reset, export, import | reset to defaults; export or import all settings as JSON (an import keeps the known keys with valid values and names the ones it ignored) |
+
+## Install it as an app
+
+The page is a progressive web app: a browser can install it, and it then opens in its own window
+without the address bar, with the Agent Bus icon. Installing needs HTTPS (the monitor behind your
+proxy, [Behind a reverse proxy](#behind-a-reverse-proxy)) or `localhost`; over plain HTTP on another
+host the browser offers nothing.
+
+- **Android, Chrome:** menu, "Install app" (or "Add to Home screen").
+- **iOS and iPadOS, Safari:** Share, "Add to Home Screen".
+- **Desktop Chrome and Edge:** the install icon in the address bar.
+
+What it is made of: `/manifest.webmanifest` (name, icons, `standalone` display, its start page and
+scope are the monitor's root), `/icons/*.png` (rendered from `docs/assets/logo.svg` by
+`internal/monitor/icons.sh`) and `/sw.js`, a service worker the browser needs before it offers to
+install. The monitor must be served at the root of its host: the page and its API use absolute
+paths such as `/api/v1/status`.
+
+| Topic                | Rule                                                                       |
+|----------------------|----------------------------------------------------------------------------|
+| Public files         | the manifest, the icons and `/sw.js` need no login, like the page: a browser fetches them without the session cookie. They hold nothing but the static shell and the build version. Everything else, the whole API included, still needs the login, and the `Host` check applies to them too |
+| What is cached       | only the page's HTML, the manifest and the icons, when the worker installs; never an API answer, the event stream or anything else the login protects. The worker does not even answer those requests: they go to the network |
+| Offline              | an installed page that finds the monitor unreachable still opens (the cached shell, network first, so a reachable monitor always serves the current page), and then says "offline" and shows no messages: it keeps none |
+| Updates              | `/sw.js` carries the monitor's build, so a new build replaces the worker and the old cache is deleted when the new worker takes over. Both are sent with `Cache-Control: no-cache` |
+| Logout and login     | not touched: they are API calls, which the worker never handles. Logging out leaves nothing of the conversations in the cache |
 
 ## Search
 
