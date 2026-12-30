@@ -17,7 +17,7 @@
     --side-active: var(--selected); --side-active-text: var(--text);
     --mention: var(--accent); --mention-text: var(--accent-text);
     --font: 14px; --font-s: 12px; --font-xs: 11px; --font-l: 16px; --line: 1.45;
-    --row-pad: 5px; --message-pad: 8px; --avatar: 36px; --sub-indent: 15px;
+    --row-pad: 5px; --row-h: 32px; --section-gap: 20px; --message-pad: 8px; --avatar: 36px; --sub-indent: 15px;
   }
   :root[data-base=dark] {
     color-scheme: dark;
@@ -27,7 +27,7 @@
   }
   :root[data-font=small] { --font: 13px; --font-s: 11px; --font-xs: 10px; --font-l: 15px; }
   :root[data-font=large] { --font: 16px; --font-s: 13.5px; --font-xs: 12.5px; --font-l: 18px; }
-  :root[data-density=compact] { --line: 1.3; --row-pad: 2px; --message-pad: 3px; --avatar: 24px; }
+  :root[data-density=compact] { --line: 1.3; --row-pad: 2px; --row-h: 26px; --section-gap: 12px; --message-pad: 3px; --avatar: 24px; }
   :root[data-avatars=on] { --sub-indent: 39px; }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
@@ -47,30 +47,39 @@
   #sidebar h1 { color: var(--side-text); }
   #sidebar h2, #sidebar .muted, #sidebar .empty, #sidebar .agent-sub { color: var(--side-muted); }
   #sidebar, #members-panel { overflow-y: auto; }
-  h1, h2 { font-size: var(--font-s); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 16px 12px 6px; }
-  h1 { margin-top: 12px; color: var(--text); font-size: var(--font); text-transform: none; letter-spacing: 0; }
+  /* The sidebar is quiet: section names in sentence case, rows inset as rounded pills, and room between sections. */
+  /* What is muted in the page is muted in the sidebar's own colors: the dots' neutral and ring too. */
+  #sidebar { --muted: var(--side-muted); }
+  #sidebar h1 { margin: 14px 16px 0; }
+  #sidebar h2 { margin: var(--section-gap) 8px 4px; padding: 0 8px; }
+  h1, h2 { font-size: calc(var(--font) - 1px); font-weight: 500; color: var(--muted); margin: 16px 12px 6px; }
+  h1 { margin-top: 12px; font-weight: 600; color: var(--text); font-size: var(--font); text-transform: none; letter-spacing: 0; }
   ul { list-style: none; margin: 0; padding: 0; }
-  li.item { padding: var(--row-pad) 12px; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  li.item { margin: 0 8px; padding: var(--row-pad) 8px; min-height: var(--row-h); border-radius: 8px; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
   li.item:hover { background: var(--side-hover); }
-  li.item.selected { background: var(--side-active); color: var(--side-active-text); font-weight: 600; }
-  #sidebar li.item.selected .muted, #sidebar li.item.selected .agent-sub { color: inherit; opacity: .8; }
+  li.item.selected { background: var(--side-active); color: var(--side-active-text); }
+  #sidebar li.item.selected .muted, #sidebar li.item.selected .agent-sub, #sidebar li.item.selected .hash { color: inherit; opacity: .8; }
   /* Long text is cut with an ellipsis and carries its full text as a tooltip; states never wrap. */
   .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   li.item .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   li.item .unread { flex: none; }
   /* Section headings fold their list; a folded list still shows the open channel and unread ones. */
   button.section, button.group-fold { all: unset; cursor: pointer; display: flex; align-items: center; gap: 4px; color: inherit; }
-  button.section::before, button.group-fold::before { content: "\25be"; display: inline-block; width: 1em; transition: transform .1s; }
-  button.section[aria-expanded=false]::before, button.group-fold[aria-expanded=false]::before { transform: rotate(-90deg); }
+  button.section::after, button.group-fold::after { content: "\25be"; display: inline-block; opacity: .7; transition: transform .1s; }
+  button.section[aria-expanded=false]::after, button.group-fold[aria-expanded=false]::after { transform: rotate(-90deg); }
   button.section:focus-visible, button.group-fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   h2.with-action { display: flex; justify-content: space-between; align-items: center; }
-  button.add { all: unset; cursor: pointer; padding: 0 4px; color: inherit; font-size: var(--font); line-height: 1; }
+  button.add { all: unset; cursor: pointer; padding: 0 4px; color: inherit; font-size: var(--font-l); line-height: 1; opacity: 0; }
+  #sidebar h2:hover button.add, #sidebar h2:focus-within button.add { opacity: 1; }
+  @media (hover: none) { button.add { opacity: 1; } }
   button.add:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   button.add[hidden] { display: none; }
-  /* An owner group of agents folds like a section, below it. */
-  button.group-fold { padding: 4px 12px; font-size: var(--font-s); color: var(--side-muted); min-width: 0; }
+  /* An owner group of agents folds like a section, below it, but quieter: its chevron shows only under the pointer or focus. */
+  button.group-fold { padding: 4px 16px; margin-top: 4px; font-size: var(--font-s); color: var(--side-muted); min-width: 0; }
+  button.group-fold:not(:hover, :focus-visible)::after { opacity: 0; }
+  @media (hover: none) { button.group-fold::after { opacity: .7 !important; } }
   button.group-fold span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  li.owner { padding: 6px 12px 2px; font-size: var(--font-s); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  li.owner { padding: 6px 12px 2px; font-size: var(--font-s); color: var(--muted); }
   /* The star adds a channel to Favourites and removes it, the bell subscribes to it; they show on hover or focus, always when on or on a touch screen. */
   /* Hidden by opacity, not visibility, so the keyboard still reaches them; they take the row's text color. */
   button.star, button.bell { all: unset; cursor: pointer; flex: none; color: inherit; opacity: 0; padding: 0 2px; }
@@ -84,6 +93,7 @@
     li.item:hover button.star, li.item:focus-within button.star, li.item:hover button.bell, li.item:focus-within button.bell, button.star.on, button.bell.on { width: auto; padding: 0 2px; }
   }
   li.item.has-unread .label { font-weight: 700; color: var(--side-text); }
+  .hash { color: var(--side-muted); }
   /* The line above the first message that arrived since the channel was last looked at. */
   .new-marker { display: flex; align-items: center; gap: 8px; margin: 6px 0; color: var(--mention); font-size: var(--font-xs); font-weight: 700; }
   .new-marker::before { content: ""; flex: 1; border-top: 1px solid var(--mention); }
@@ -93,11 +103,10 @@
   .conversation .cut { flex: 0 1 auto; }
   .conversation .sep { flex: none; padding: 0 4px; }
   .conversation .sep:first-child { padding-left: 0; }
-  li.item .when { flex: none; color: var(--side-muted); font-size: var(--font-s); }
+  li.item .when { flex: none; color: var(--side-muted); font-size: var(--font-xs); }
   li.item .unread-slot { flex: none; min-width: 2.6em; text-align: right; }
-  /* What agents say to each other is not the owner's to act on: its count is text, not the badge. */
-  li.item .unread.quiet { background: none; color: var(--side-muted); padding: 0; }
-  li.show-all button { all: unset; box-sizing: border-box; width: 100%; padding: var(--row-pad) 12px; cursor: pointer; color: var(--side-muted); font-size: var(--font-s); }
+  li.show-all { margin: 0 8px; }
+  li.show-all button { all: unset; box-sizing: border-box; width: 100%; padding: var(--row-pad) 8px; border-radius: 8px; cursor: pointer; color: var(--side-muted); font-size: var(--font-s); }
   li.show-all button:hover { background: var(--side-hover); }
   li.show-all button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   #direct-filter { width: 100%; margin-top: 10px; }
@@ -116,14 +125,14 @@
   #member-invite select { flex: 1; min-width: 0; }
   #member-note { margin: 0 12px 6px; font-size: var(--font-xs); }
   #member-note.error { color: var(--bad); }
-  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; flex: none; background: var(--muted); }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; flex: none; background: var(--muted); }
   .removed { opacity: .5; }
   .dot.working { background: var(--ok); }
   .dot.idle { background: var(--accent); }
   .dot.waiting_for_owner, .dot.rate_limited { background: var(--warn); }
   .dot.unresponsive, .dot.error { background: var(--bad); }
   .dot.monitor { background: var(--ok); }
-  .dot.offline { background: transparent; border: 1px solid var(--muted); }
+  .dot.offline { background: transparent; border: 1.5px solid var(--muted); }
   li.item > div { flex: 1; min-width: 0; }
   .agent-line { display: flex; align-items: center; min-width: 0; }
   .agent-line .label { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -133,9 +142,10 @@
   #agent-detail { border-top: 1px solid var(--border); padding-bottom: 12px; }
   #agent-detail .entry { padding: 2px 12px; font-size: var(--font-s); overflow-wrap: anywhere; }
   h2.cut { display: block; }
-  .unread { background: var(--mention); color: var(--mention-text); border-radius: 9px; padding: 0 6px; font-size: var(--font-xs); }
+  .unread { background: var(--mention); color: var(--mention-text); border-radius: 9px; padding: 0 6px; font-size: var(--font-xs); font-weight: 600; }
   .muted { color: var(--muted); }
   .empty { padding: 4px 12px; color: var(--muted); }
+  #sidebar .empty { padding: 4px 16px; }
   header { padding: 10px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
   header .title { font-weight: 600; font-size: var(--font-l); }
   header .left > div { min-width: 0; }
@@ -1583,17 +1593,16 @@ function starButton(channel) {
     onclick: (event) => { event.stopPropagation(); toggleFavourite(channel.id); } }, favourite ? "\u2605" : "\u2606");
 }
 
-// A DM between two other agents: "a \u21c4 b", how long ago and the unread count as plain text. Each
+// A DM between two other agents: "a \u21c4 b" and how long ago; no count, it is not the owner's to act on. Each
 // side is cut on its own, so both names stay partly visible. Only a star, for taking one out of
 // Favourites; there is no bell, they are not the owner's conversations.
 function agentConversationItem(channel) {
-  const unread = unreadCount(channel);
   const agents = dmAgents(channel);
   const { prefix, sides } = conversationSides(agents);
   const since = channel.last_time ? shortTime(channel.last_time, Date.now(), true) : "";
   return el("li", { class: "item direct" + (channel.id === state.selected ? " selected" : ""), title: agents.join(" \u21c4 "), onclick: () => select(channel.id) },
     el("span", { class: "conversation" }, ...(prefix ? [el("span", { class: "sep" }, prefix)] : []), el("span", { class: "cut" }, sides[0]), el("span", { class: "sep" }, "\u21c4"), el("span", { class: "cut" }, sides[1])),
-    el("span", { class: "when" }, since), el("span", { class: "unread-slot" }, unread ? el("span", { class: "unread quiet" }, String(unread)) : ""), starButton(channel));
+    el("span", { class: "when" }, since), starButton(channel));
 }
 
 function channelItem(channel) {
@@ -1606,7 +1615,7 @@ function channelItem(channel) {
   const classes = "item" + (channel.id === state.selected ? " selected" : "") + (isUnseen(channel) ? " has-unread" : "");
   if (channel.kind !== "dm") {
     return el("li", { class: classes, title: describeChannel(channel) + (channel.description ? ": " + channel.description : ""), onclick: () => select(channel.id) },
-      el("span", { class: "label" }, describeChannel(channel)), unread ? el("span", { class: "unread" }, String(unread)) : "", bell, star);
+      el("span", { class: "label" }, el("span", { class: "hash" }, "# "), channel.kind === "general" ? "general" : channel.name), unread ? el("span", { class: "unread" }, String(unread)) : "", bell, star);
   }
   // The owner's own DM is one line: the other agent's state dot and name, its owner dimmed where
   // the name alone is ambiguous, the unread count in a column of its own.
@@ -1617,11 +1626,9 @@ function channelItem(channel) {
     el("span", { class: "unread-slot" }, unread ? el("span", { class: "unread" }, String(unread)) : ""), bell, star);
 }
 
-// Agent conversations: the DMs between two other agents, folded until opened, counted in the
-// heading. Those active within a day show, the rest after "Show all"; the open one always shows.
+// Agent conversations: the DMs between two other agents, folded until opened. Those active within a day show, the rest after "Show all"; the open one always shows.
 function renderAgentConversations(conversations) {
   const folded = syncSection("agentconvs");
-  sectionButton("agentconvs").textContent = "Agent conversations (" + conversations.length + ")";
   const recent = conversations.filter((channel) => Date.now() - lastActivity(channel) < RECENT_CONVERSATION_MS);
   const shown = conversations.filter((channel) => channel.id === state.selected || (!folded && (state.showAllConversations || recent.includes(channel))));
   const toggle = !folded && recent.length < conversations.length
