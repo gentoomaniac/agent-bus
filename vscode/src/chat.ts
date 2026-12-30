@@ -442,6 +442,9 @@ export class ChatPanels implements vscode.Disposable {
   .title { font-weight: bold; overflow-wrap: anywhere; }
   .replies { padding: 0 12px 4px; font-size: 0.85em; }
   .text { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .date-sep { position: relative; margin: 14px 12px 8px; text-align: center; }
+  .date-sep::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--vscode-panel-border); }
+  .date-sep span { position: relative; display: inline-block; padding: 1px 12px; border: 1px solid var(--vscode-panel-border); border-radius: 12px; background: var(--vscode-editor-background); font-size: 0.85em; color: var(--vscode-descriptionForeground); }
   .divider { display: flex; align-items: center; gap: 8px; margin: 6px 12px; color: var(--vscode-errorForeground); font-size: 0.85em; }
   .divider::after { content: ""; flex: 1; border-top: 1px solid var(--vscode-errorForeground); }
   .older { display: block; margin: 4px auto 8px; }

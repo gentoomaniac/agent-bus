@@ -7,7 +7,7 @@ import type { ChatState, FromWebview, ParentView, PresenceMark, SearchHitView, T
 import { avatarColor, initialsOf } from "../avatar";
 import { presenceClass } from "../presence";
 import { byOwner, groupBy, ownerOf, shortName } from "../names";
-import { shortTime } from "../time";
+import { dayKey, dayLabel, shortTime } from "../time";
 import { isSeen } from "../viewport";
 import { ThreadRow, ThreadSummary, flatRows, quoteOf, summarizeThreads, threadHue, threadKeys, threadRows } from "../threads";
 import { shownMessages, toggleType, typeCounts } from "../typeFilter";
@@ -347,6 +347,14 @@ function renderReplies(summary: ThreadSummary): HTMLElement {
   return line;
 }
 
+// The line between the days of a conversation: a centred pill on a hairline.
+function renderDateLine(time: string): HTMLElement {
+  const line = el("div", "date-sep");
+  line.setAttribute("role", "separator");
+  line.append(el("span", "", dayLabel(time, new Date())));
+  return line;
+}
+
 // The "New" divider and the thread highlights go by `dividerAfter`: the first drawing takes it from
 // the host. Mail that came in unseen while the page was away moves it; clearing it (to infinity)
 // takes the markers away once everything below it was seen.
@@ -443,6 +451,10 @@ function render(first = false): void {
   let container: HTMLElement = list;
   for (const row of rows) {
     const isNew = row.message === firstUnseen;
+    // The date line is for the flat list; the thread view's cards would be cut by it.
+    const time = row.message.time;
+    const newDay = !threaded && !!time && (!previous?.message.time || dayKey(previous.message.time) !== dayKey(time));
+    if (newDay) list.append(renderDateLine(time!));
     if (isNew && !threaded) {
       list.append(el("div", "divider", "New"));
     }
@@ -458,7 +470,7 @@ function render(first = false): void {
       }
     }
     // A divider, or a thread with unseen mail (its "new" badge sits in the header), is not grouped.
-    const grouped = state.groupMessages && !isNew && !summary?.unseen && continuesGroup(previous, row, threaded);
+    const grouped = state.groupMessages && !newDay && !isNew && !summary?.unseen && continuesGroup(previous, row, threaded);
     // A follow-up of a group answers the same parent as the row above, which already says so.
     const withReplyLine = !grouped && !(threaded && row.parent && previous?.message === row.parent);
     const item = renderMessage(row, grouped, previous?.message.type !== row.message.type, isNew && threaded, summary?.unseen === true, withReplyLine);
