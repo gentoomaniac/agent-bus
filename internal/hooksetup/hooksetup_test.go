@@ -29,16 +29,16 @@ func docsSet(t *testing.T) any {
 	return parsed
 }
 
-func mustMerge(t *testing.T, settings Settings) {
+func mustMerge(t *testing.T, settings Settings, set []Event) {
 	t.Helper()
-	if err := settings.Merge(); err != nil {
+	if err := settings.Merge(set); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestTheDocumentedConfigurationIsTheCanonicalSet(t *testing.T) {
 	settings := Settings{}
-	mustMerge(t, settings)
+	mustMerge(t, settings, Canonical)
 	data, _ := json.Marshal(settings)
 	var merged any
 	json.Unmarshal(data, &merged)
@@ -53,12 +53,12 @@ func TestMergeKeepsWhatIsThereAndAddsOnlyWhatIsMissing(t *testing.T) {
 		"Stop": [{"matcher": "x", "hooks": [{"type": "command", "command": "/usr/bin/agent-bus pending --wait", "async": true}, {"type": "command", "command": "mine"}]}],
 		"Other": [{"hooks": []}]}}`), &settings)
 
-	mustMerge(t, settings)
+	mustMerge(t, settings, Canonical)
 
 	if settings["model"] != "opus" || settings["hooks"].(map[string]any)["Other"] == nil {
 		t.Errorf("unrelated settings lost: %v", settings)
 	}
-	if report := settings.Inspect(); len(report.Missing) != 0 || len(report.Duplicates) != 0 {
+	if report := settings.Inspect(Canonical); len(report.Missing) != 0 || len(report.Duplicates) != 0 {
 		t.Errorf("after the merge: %+v", report)
 	}
 	stop := settings["hooks"].(map[string]any)["Stop"].([]any)
@@ -66,7 +66,7 @@ func TestMergeKeepsWhatIsThereAndAddsOnlyWhatIsMissing(t *testing.T) {
 		t.Errorf("Stop: the existing group stays and a new one holds the 2 missing hooks: %v", stop)
 	}
 	before, _ := json.Marshal(settings)
-	mustMerge(t, settings)
+	mustMerge(t, settings, Canonical)
 	if after, _ := json.Marshal(settings); string(after) != string(before) {
 		t.Error("a second merge changed the settings")
 	}
@@ -102,7 +102,7 @@ func TestMergeRefusesHooksOfAnotherShape(t *testing.T) {
 	for _, text := range []string{`{"hooks": []}`, `{"hooks": {"Stop": {}}}`} {
 		settings := Settings{}
 		json.Unmarshal([]byte(text), &settings)
-		if err := settings.Merge(); err == nil {
+		if err := settings.Merge(Canonical); err == nil {
 			t.Errorf("%s was merged into", text)
 		}
 	}
@@ -129,5 +129,41 @@ func TestWriteFollowsASymlinkAndKeepsNumbersAndAmpersands(t *testing.T) {
 	data, _ := os.ReadFile(real)
 	if !strings.Contains(string(data), "12345678901234567890") || !strings.Contains(string(data), "a && b") {
 		t.Errorf("written: %s", data)
+	}
+}
+
+func TestCodexSetHasNoWaiterAndNoEventsCodexLacks(t *testing.T) {
+	for _, event := range Codex {
+		if event.Name == "StopFailure" || event.Name == "Notification" {
+			t.Errorf("Codex has no %s event", event.Name)
+		}
+		for _, hook := range event.Hooks {
+			if hook.AsyncRewake || strings.Contains(hook.Command, "--wait") {
+				t.Errorf("%s: %s cannot wake an idle Codex session", event.Name, hook.Command)
+			}
+		}
+	}
+}
+
+func TestMergeAddsTheCodexSetToAnExistingFileOnceAndKeepsTheRest(t *testing.T) {
+	settings := Settings{}
+	json.Unmarshal([]byte(`{"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "mine"}]}]}}`), &settings)
+
+	mustMerge(t, settings, Codex)
+
+	if report := settings.Inspect(Codex); len(report.Missing) != 0 || len(report.Duplicates) != 0 {
+		t.Errorf("after the merge: %+v", report)
+	}
+	hooks := settings["hooks"].(map[string]any)
+	if len(hooks["Stop"].([]any)) != 2 || hooks["Interrupt"] == nil {
+		t.Errorf("hooks: %v", hooks)
+	}
+	if hooks["StopFailure"] != nil {
+		t.Error("a Claude Code event was added")
+	}
+	before, _ := json.Marshal(settings)
+	mustMerge(t, settings, Codex)
+	if after, _ := json.Marshal(settings); string(after) != string(before) {
+		t.Error("a second merge changed the settings")
 	}
 }

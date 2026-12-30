@@ -75,7 +75,7 @@ func (cmd *SetupHooksCmd) setup(out io.Writer, home, workDir string) error {
 	if err != nil {
 		return err
 	}
-	report := settings.Inspect()
+	report := settings.Inspect(hooksetup.Canonical)
 	for _, entry := range report.Duplicates {
 		fmt.Fprintf(out, "%s: %s appears more than once\n", target, entry)
 	}
@@ -88,7 +88,7 @@ func (cmd *SetupHooksCmd) setup(out io.Writer, home, workDir string) error {
 	}
 	for _, other := range others {
 		otherSettings, err := hooksetup.Read(other)
-		if err != nil || !otherSettings.Inspect().HasAny {
+		if err != nil || !otherSettings.Inspect(hooksetup.Canonical).HasAny {
 			continue
 		}
 		fmt.Fprintf(out, "%s has agent-bus hooks too: with %s each hook would run twice\n", other, target)
@@ -96,7 +96,7 @@ func (cmd *SetupHooksCmd) setup(out io.Writer, home, workDir string) error {
 			return errors.New("nothing written: keep the hooks in one place, or use --force")
 		}
 	}
-	if err := settings.Merge(); err != nil {
+	if err := settings.Merge(hooksetup.Canonical); err != nil {
 		return fmt.Errorf("%s: %w", target, err)
 	}
 	if err := hooksetup.Write(target, settings); err != nil {

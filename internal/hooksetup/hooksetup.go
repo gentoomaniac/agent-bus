@@ -1,6 +1,7 @@
-// Package hooksetup merges the agent-bus hooks into Claude Code settings files (docs/claude-code.md,
-// "Add the hooks"). Only Claude Code is covered: the OpenCode plugin is installed by hand
-// (docs/opencode.md).
+// Package hooksetup merges the agent-bus hooks into the hook files of Claude Code (settings files,
+// docs/claude-code.md, "Add the hooks") and of Codex (hooks.json, docs/codex.md). Both keep them
+// under the same "hooks" key; only the set of events differs. The OpenCode plugin is installed by
+// hand (docs/opencode.md).
 package hooksetup
 
 import (
@@ -13,7 +14,7 @@ import (
 	"strings"
 )
 
-// Hook is one command hook as Claude Code's settings hold it.
+// Hook is one command hook as the settings of Claude Code and Codex hold it.
 type Hook struct {
 	Type        string `json:"type"`
 	Command     string `json:"command"`
@@ -22,7 +23,7 @@ type Hook struct {
 	Timeout     int    `json:"timeout,omitempty"`
 }
 
-// Event is the hooks of one Claude Code event, in the order they run.
+// Event is the hooks of one event, in the order they run.
 type Event struct {
 	Name  string
 	Hooks []Hook
@@ -48,6 +49,22 @@ var Canonical = []Event{
 	{"StopFailure", []Hook{command("agent-bus event --kind=stop-failure")}},
 	{"Notification", []Hook{command("agent-bus event --kind=notification")}},
 	{"SessionEnd", []Hook{command("agent-bus event --kind=session-end")}},
+}
+
+// Codex is the hook set for Codex (docs/codex.md; a test keeps the two equal). Codex has no
+// asyncRewake, so no hook can wake an idle session: there is no waiter, and mail is seen at the next
+// turn. It has no StopFailure and no Notification event. Interrupt, a turn cut short, says "idle"
+// like Stop; it and SessionEnd allow a timeout of 1 to 3 seconds only, so they get the longest.
+var Codex = []Event{
+	{"SessionStart", []Hook{command("agent-bus pending --format=session-start"), command("agent-bus event --kind=session-start")}},
+	{"UserPromptSubmit", []Hook{command("agent-bus event --kind=user-prompt")}},
+	{"PreToolUse", []Hook{background("agent-bus event --kind=pre-tool")}},
+	{"PostToolUse", []Hook{background("agent-bus event --kind=post-tool")}},
+	{"SubagentStart", []Hook{command("agent-bus event --kind=subagent-start")}},
+	{"SubagentStop", []Hook{command("agent-bus event --kind=subagent-stop")}},
+	{"Stop", []Hook{command("agent-bus event --kind=stop"), command("agent-bus pending --format=hook")}},
+	{"Interrupt", []Hook{{Type: "command", Command: "agent-bus event --kind=stop", Timeout: 3}}},
+	{"SessionEnd", []Hook{{Type: "command", Command: "agent-bus event --kind=session-end", Timeout: 3}}},
 }
 
 // signature is a command without the path of the binary, so that "/usr/bin/agent-bus pending
@@ -106,17 +123,17 @@ func (settings Settings) found(event string) map[string]int {
 	return counts
 }
 
-// Report says what a settings file has of the canonical set.
+// Report says what a settings file has of a hook set.
 type Report struct {
 	Missing    []string // "Event: command"
 	Duplicates []string // entries of the set that an event has more than once
 	HasAny     bool     // any agent-bus hook at all
 }
 
-// Inspect compares the settings with Canonical.
-func (settings Settings) Inspect() Report {
+// Inspect compares the settings with a hook set.
+func (settings Settings) Inspect(set []Event) Report {
 	var report Report
-	for _, event := range Canonical {
+	for _, event := range set {
 		counts := settings.found(event.Name)
 		for _, hook := range event.Hooks {
 			switch n := counts[signature(hook.Command)]; {
@@ -131,10 +148,10 @@ func (settings Settings) Inspect() Report {
 	return report
 }
 
-// Merge adds the missing canonical hooks, per event as one new matcher group at the end. Everything
+// Merge adds the missing hooks of a set, per event as one new matcher group at the end. Everything
 // else in the settings stays as it is. It refuses settings whose hooks have another shape than
-// Claude Code's, since replacing them would lose the owner's.
-func (settings Settings) Merge() error {
+// the harnesses', since replacing them would lose the owner's.
+func (settings Settings) Merge(set []Event) error {
 	hooks := map[string]any{}
 	if existing, present := settings["hooks"]; present {
 		var ok bool
@@ -142,14 +159,14 @@ func (settings Settings) Merge() error {
 			return errors.New(`"hooks" is not an object`)
 		}
 	}
-	for _, event := range Canonical {
+	for _, event := range set {
 		if groups, present := hooks[event.Name]; present {
 			if _, ok := groups.([]any); !ok {
 				return fmt.Errorf("hooks.%s is not an array", event.Name)
 			}
 		}
 	}
-	for _, event := range Canonical {
+	for _, event := range set {
 		counts := settings.found(event.Name)
 		var missing []any
 		for _, hook := range event.Hooks {
