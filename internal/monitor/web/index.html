@@ -327,7 +327,8 @@
   .settings-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 
   /* The phone-only parts of the markup; the phone block below turns them on. */
-  .phone-only, .icon-button, .lead, .home-banner, .date-sep, .session, .toggle svg, #send-row svg { display: none; }
+  .phone-only, .icon-button, .lead, .home-banner, .date-sep, .session, .toggle svg, #send-row svg, .meta.retype { display: none; }
+  .tile-wrap { display: contents; }
   .options { display: contents; }
 
   /* Phones, like a chat app: two screens. The home screen is the sidebar's list at full width; a
@@ -352,7 +353,17 @@
     #home-status { display: block; margin: 0 16px; font-size: var(--font-s); }
     .home-banner { display: block; margin: 8px 12px 0; padding: 6px 10px; border-radius: 8px; }
     main .banner { display: none; }
-    li.item { min-height: 48px; }
+    #sidebar h2 { margin: 4px 8px -6px; }
+    button.group-fold { margin-top: 0; margin-bottom: -6px; }
+    li.item { min-height: 44px; }
+    /* An agent is its initials tile with a presence badge at the corner (a ring for offline). */
+    .tile-wrap { position: relative; display: inline-block; flex: none; margin-right: 12px; --ring: var(--panel); }
+    #sidebar .tile-wrap { --ring: var(--side-bg); }
+    .tile-wrap .avatar.small { width: 32px; height: 32px; margin: 0; border-radius: 8px; font-size: 13px; }
+    .tile-wrap .dot { position: absolute; z-index: 1; right: -3px; bottom: -3px; width: 12px; height: 12px; margin: 0; box-shadow: 0 0 0 2px var(--ring); }
+    .tile-wrap .dot.offline { background: var(--ring); }
+    .agent-sub { margin-left: 44px; }
+    .meta.retype { display: block; margin-top: 2px; }
     /* The star and the bell show only where they are on: rows stay calm and the names keep their room. */
     button.star:not(.on), button.bell:not(.on) { display: none; }
     .session { display: block; }
@@ -1623,7 +1634,7 @@ function presenceOf(agentId) {
 // The agent's ID with its status dot and state.
 function agentLine(agentId, view) {
   return el("span", { class: "agent-line", title: agentId + ": " + view.state },
-    el("span", { class: "dot " + stateClass(view.state) }), avatarFor(agentId, true), el("span", { class: "label" }, shortName(agentId)),
+    el("span", { class: "tile-wrap" }, el("span", { class: "dot " + stateClass(view.state) }), avatarFor(agentId, true)), el("span", { class: "label" }, shortName(agentId)),
     el("span", { class: "muted state" }, view.state));
 }
 
@@ -2034,10 +2045,11 @@ function destination(message) {
 }
 
 // A message continues the previous one when the same sender wrote it to the same place, with the
-// same type and verification status, within GROUP_MS.
+// same type (on a phone the type may differ: the grouped line shows it) and verification status,
+// within GROUP_MS.
 function continues(previous, message) {
   return Boolean(previous && message.from && previous.from === message.from && previous.to === message.to
-    && previous.type === message.type && previous.status === message.status
+    && (phone.matches || previous.type === message.type) && previous.status === message.status
     && new Date(message.time) - new Date(previous.time) < GROUP_MS);
 }
 
@@ -2283,7 +2295,7 @@ function replyLine({ parent, replyTo }, shown) {
 }
 
 // `reply` is the line saying what the message answers, if any.
-function renderMessage(message, grouped, depth, reply, thread) {
+function renderMessage(message, grouped, depth, reply, thread, retyped) {
   const sequence = el("span", { class: "muted seq" }, "#" + message.sequence);
   const header = grouped
     ? el("div", { class: "meta slim" }, timeSpan(message.time))
@@ -2308,6 +2320,8 @@ function renderMessage(message, grouped, depth, reply, thread) {
       el("button", { class: "raw-button", type: "button", title: "Raw message", "aria-label": "Raw message", "aria-haspopup": "dialog", onclick: () => showRawMessage(message) }, "{ }"),
       ...(reply ? [reply] : []),
       header,
+      // A phone groups messages of different types; the type of this one shows on its own line.
+      ...(grouped && retyped && message.type ? [el("div", { class: "meta retype" }, tagButton("pill", "type", message.type, message.type))] : []),
       ...(targets.length ? [el("div", { class: "targets-row" }, ...targets)] : []),
       ...(message.title ? [el("div", { class: "title" }, message.title)] : []),
       ...(message.text ? [el("div", { class: "text" }, message.text)] : []),
@@ -2440,11 +2454,13 @@ function renderMessages(scrollToEnd) {
       }
     }
     // A thread with unseen mail is not grouped: its "new" badge sits in the header, which a grouped row hides.
+    // A phone also lets a message that answers nothing follow one that does: the quote stays on the first.
+    const sameReply = previous && previous.parent === parent && previous.replyTo === replyTo;
     const grouped = (settings.grouping || phone.matches) && !newDay && i !== markerAt && !(thread || {}).unseen && previous
-      && previous.parent === parent && previous.replyTo === replyTo && continues(previous.message, message);
+      && (sameReply || (phone.matches && !state.threads && !parent && !replyTo)) && continues(previous.message, message);
     // A follow-up of a group answers what the row above does; in the thread view a reply right under its parent needs no line.
     const reply = grouped || (state.threads && parent && previous.message === parent) ? null : replyLine(entry, shownSequences);
-    const row = renderMessage(message, grouped, depth, reply, thread);
+    const row = renderMessage(message, grouped, depth, reply, thread, previous && previous.message.type !== message.type);
     if (!state.threads && sizes.get(key) > 1) {
       row.classList.add("in-thread");
       row.style.setProperty("--thread-hue", threadHue(key));
