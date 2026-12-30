@@ -6,7 +6,7 @@ import { categorize, channelNameProblem, describeChannel, destinationOf, dmChann
 import { ambiguousNames, byOwner, displayName, dmAgents, groupBy, ownerOf, shortName } from "../names";
 import { parseFromWebview, parsePresenceMarks } from "../protocol";
 import { nextBackoff } from "../events";
-import { continuesGroup, insertMessage, isTargeted, olderButtonText } from "../messages";
+import { continuesGroup, showsTypeTag, insertMessage, isTargeted, olderButtonText } from "../messages";
 import { SseParser } from "../sse";
 import { ThreadRow } from "../threads";
 import { Channel, Message } from "../types";
@@ -113,6 +113,13 @@ test("a DM lists its agents in owner order", () => {
   assert.deepEqual(dmAgents(dm("zz@alice", "aa@bob")), ["zz@alice", "aa@bob"]);
   const dmWithoutAgents = channel({ id: "dm:a@x:b@y", kind: "dm", name: "b@y + a@x" });
   assert.deepEqual(dmAgents(dmWithoutAgents), ["a@x", "b@y"]);
+});
+
+test("showsTypeTag is true for any type but the default one", () => {
+  assert.equal(showsTypeTag("question"), true);
+  assert.equal(showsTypeTag("message"), false);
+  assert.equal(showsTypeTag(""), false);
+  assert.equal(showsTypeTag(undefined), false);
 });
 
 test("ambiguousNames lists the short names of more than one agent, and displayName adds the owner only for those", () => {

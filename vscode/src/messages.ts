@@ -1,5 +1,5 @@
 import { ThreadRow } from "./threads";
-import { ALL, Message } from "./types";
+import { ALL, DEFAULT_TYPE, Message } from "./types";
 
 const GROUP_WINDOW_MS = 5 * 60 * 1000;
 
@@ -31,6 +31,11 @@ export function continuesGroup(previous: ThreadRow | undefined, row: ThreadRow, 
   const [before, message] = [previous.message, row.message];
   return before.from === message.from && before.to === message.to && before.status === message.status
     && Date.parse(message.time ?? "") - Date.parse(before.time ?? "") < GROUP_WINDOW_MS;
+}
+
+// Whether a message shows its type as a tag: the default type is the plain case and has none.
+export function showsTypeTag(type: string | undefined): type is string {
+  return type !== undefined && type !== "" && type !== DEFAULT_TYPE;
 }
 
 // The text of the button that loads older messages; after a failed load it says why, and the page

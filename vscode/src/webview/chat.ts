@@ -1,6 +1,6 @@
 // The chat panel's page. Messages are untrusted: everything goes in with textContent, never as HTML.
 import { matchTargets, mentionBefore, mentionText, resolveTarget } from "../completion";
-import { continuesGroup, insertMessage, olderButtonText } from "../messages";
+import { continuesGroup, insertMessage, olderButtonText, showsTypeTag } from "../messages";
 import { parsePresenceMarks } from "../protocol";
 import { Chip, chipTerm, snippetParts, withChip } from "../search";
 import type { ChatState, FromWebview, ParentView, PresenceMark, SearchHitView, ToWebview } from "../protocol";
@@ -12,7 +12,7 @@ import { dayKey, dayLabel, shortTime } from "../time";
 import { isSeen } from "../viewport";
 import { ThreadRow, ThreadSummary, flatRows, quoteOf, summarizeThreads, threadHue, threadKeys, threadRows } from "../threads";
 import { shownMessages, toggleType, typeCounts } from "../typeFilter";
-import { ALL, DEFAULT_TYPE, MESSAGE_TYPES, Message } from "../types";
+import { ALL, MESSAGE_TYPES, Message } from "../types";
 
 declare function acquireVsCodeApi(): { postMessage(message: FromWebview): void; getState(): unknown; setState(state: unknown): void };
 const host = acquireVsCodeApi();
@@ -76,6 +76,7 @@ function renderTime(message: Message, className: string): HTMLElement {
 function showSubscribed(subscribed: boolean): void {
   bellToggle.textContent = subscribed ? "🔔" : "🔕";
   bellToggle.title = subscribed ? "Subscribed: every new message notifies. Click to unsubscribe" : "Subscribe: notify for every new message here";
+  bellToggle.setAttribute("aria-label", subscribed ? "Unsubscribe from notifications" : "Subscribe to notifications");
   bellToggle.setAttribute("aria-pressed", String(subscribed));
 }
 
@@ -211,7 +212,7 @@ function renderHeader(message: Message, newTag: string | undefined): HTMLElement
   const header = el("div", "meta");
   header.append(renderDot(message.from ?? ""));
   header.append(message.from ? renderTag("from", displayName(message.from, ambiguous), { key: "from", value: message.from }, message.from) : el("span", "from", "unknown sender"));
-  if (message.type && message.type !== DEFAULT_TYPE) header.append(renderTag("badge", message.type, { key: "type", value: message.type }));
+  if (showsTypeTag(message.type)) header.append(renderTag("badge", message.type, { key: "type", value: message.type }));
   for (const target of message.targets ?? []) header.append(renderTag(target === state?.self ? "badge me" : "badge", "→ " + target, { key: "targets", value: target }));
   if (message.status === "verified") {
     const verified = el("span", "verified", "✓");
@@ -307,7 +308,8 @@ function showMessage(sequence: number): void {
 function renderAvatar(from: string | undefined): HTMLElement {
   const tile = el("span", "avatar", initialsOf(from ?? ""));
   tile.setAttribute("aria-hidden", "true");
-  tile.style.background = from ? avatarColor(from) : "var(--vscode-descriptionForeground)";
+  tile.style.background = from ? avatarColor(from) : "var(--vscode-badge-background)";
+  tile.style.color = from ? "#fff" : "var(--vscode-badge-foreground)";
   return tile;
 }
 
@@ -322,7 +324,7 @@ function renderMessage(row: ThreadRow, continued: boolean, retyped: boolean, isN
   if (replyLine) body.append(replyLine);
   if (!continued) body.append(renderHeader(message, isNew ? "New" : highlighted ? "new" : undefined));
   // A follow-up of another type says so on a line of its own, as the header would.
-  else if (retyped && message.type) {
+  else if (retyped && showsTypeTag(message.type)) {
     const line = el("div", "meta retype");
     line.append(renderTag("badge", message.type, { key: "type", value: message.type }));
     body.append(line);
