@@ -53,7 +53,7 @@ func TestEventForMapsHooksToPresenceEvents(t *testing.T) {
 		{"notification", `{"notification_type":"idle_prompt","transcript_path":"/t/s.jsonl"}`, presence.Event{}, false},
 	}
 	for _, test := range tests {
-		got, ok := EventFor(test.kind, []byte(test.input))
+		got, ok := EventFor(test.kind, "", []byte(test.input))
 		if got != test.want || ok != test.wantOK {
 			t.Errorf("EventFor(%s, %.50s) = %+v, %v; want %+v, %v", test.kind, test.input, got, ok, test.want, test.wantOK)
 		}
@@ -77,6 +77,25 @@ func TestSendDeliversTheEventToTheSessionOfItsParent(t *testing.T) {
 	}
 	if len(session.events) != 1 || session.events[0].Tool != "Read" {
 		t.Errorf("session saw %+v", session.events)
+	}
+}
+
+func TestEventCarriesTheHarnessAndSessionIDToTheAdapter(t *testing.T) {
+	event, ok := EventFor("stop", "codex", []byte(`{"session_id":"019a-b7","turn_id":"t1"}`))
+	want := presence.Event{Kind: presence.EventStop, Harness: "codex", Session: "019a-b7"}
+	if !ok || event != want {
+		t.Fatalf("EventFor = %+v, %v; want %+v", event, ok, want)
+	}
+
+	dir := filepath.Join(t.TempDir(), "sockets")
+	session := &fakeSession{}
+	stop, err := Listen(dir, session)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	if !Send(dir, event) || len(session.events) != 1 || session.events[0] != want {
+		t.Errorf("session saw %+v, want %+v", session.events, want)
 	}
 }
 

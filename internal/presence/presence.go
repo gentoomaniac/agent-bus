@@ -66,6 +66,10 @@ type Event struct {
 	// Transcript is the session's transcript file, which the context size is read from. It
 	// travels only over the session's local socket, never onto the bus.
 	Transcript string `json:"transcript,omitempty"`
+	// Harness and Session name the harness that sent the event ("codex", or empty) and its session
+	// id, as the hook reported them. Like Transcript they travel only over the local socket.
+	Harness string `json:"harness,omitempty"`
+	Session string `json:"session,omitempty"`
 }
 
 // Worker is a subagent that is running.

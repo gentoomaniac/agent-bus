@@ -34,17 +34,20 @@ type hookInput struct {
 	Error            string `json:"error"`
 	NotificationType string `json:"notification_type"`
 	TranscriptPath   string `json:"transcript_path"`
+	SessionID        string `json:"session_id"`
 }
 
-// EventFor turns the JSON a hook of the given kind received into a presence event. It says false
-// for a hook that tells presence nothing. A hook input that cannot be read still gives the event
+// EventFor turns the JSON a hook of the given kind received into a presence event, tagged with the
+// harness that ran it ("" for Claude Code) and the session id the JSON names. It says false for a
+// hook that tells presence nothing. A hook input that cannot be read still gives the event
 // its kind alone says.
-func EventFor(kind string, input []byte) (presence.Event, bool) {
+func EventFor(kind, harness string, input []byte) (presence.Event, bool) {
 	var parsed hookInput
 	_ = json.Unmarshal(input, &parsed) // a malformed input leaves the fields empty
 	event, ok := eventOf(kind, parsed)
 	if ok {
 		event.Transcript = parsed.TranscriptPath // every hook names it: the context size is read there
+		event.Harness, event.Session = harness, parsed.SessionID
 	}
 	return event, ok
 }

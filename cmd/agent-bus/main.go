@@ -266,7 +266,8 @@ func (cmd *PendingCmd) Run(ctx context.Context) error {
 }
 
 type EventCmd struct {
-	Kind string `help:"The hook this runs for, named like the Claude Code hook." required:"" enum:"user-prompt,stop,pre-tool,post-tool,subagent-start,subagent-stop,stop-failure,notification,session-start,session-end"`
+	Kind    string `help:"The hook this runs for, named like the Claude Code hook." required:"" enum:"user-prompt,stop,pre-tool,post-tool,subagent-start,subagent-stop,stop-failure,notification,session-start,session-end"`
+	Harness string `help:"The harness that runs the hook; codex lets the adapter wake an idle session (agent-bus mcp --codex-wake). Claude Code needs no flag."`
 }
 
 const (
@@ -287,7 +288,7 @@ func (cmd *EventCmd) Run() error {
 	case data = <-input:
 	case <-time.After(stdinTimeout):
 	}
-	if event, ok := hook.EventFor(cmd.Kind, data); ok {
+	if event, ok := hook.EventFor(cmd.Kind, cmd.Harness, data); ok {
 		hook.Send(hook.Dir(), event)
 	}
 	return nil

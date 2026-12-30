@@ -140,6 +140,16 @@ func TestWriteFollowsASymlinkAndKeepsNumbersAndAmpersands(t *testing.T) {
 	}
 }
 
+func TestCodexEventHooksNameTheHarness(t *testing.T) {
+	for _, event := range Codex {
+		for _, hook := range event.Hooks {
+			if strings.Contains(hook.Command, "agent-bus event") && !strings.HasSuffix(hook.Command, " --harness=codex") {
+				t.Errorf("%s: %s does not name the harness", event.Name, hook.Command)
+			}
+		}
+	}
+}
+
 func TestCodexSetHasNoWaiterAndNoEventsCodexLacks(t *testing.T) {
 	for _, event := range Codex {
 		if event.Name == "StopFailure" || event.Name == "Notification" {
@@ -173,5 +183,69 @@ func TestMergeAddsTheCodexSetToAnExistingFileOnceAndKeepsTheRest(t *testing.T) {
 	mustMerge(t, settings, Codex)
 	if after, _ := json.Marshal(settings); string(after) != string(before) {
 		t.Error("a second merge changed the settings")
+	}
+}
+
+// codex038 is the Codex hook set of release 0.3.8, before the event hooks named their harness; the
+// first hook of Stop also carries a key of the owner's.
+const codex038 = `{"hooks": {
+  "SessionStart": [{"hooks": [
+    {"type": "command", "command": "agent-bus pending --format=session-start"},
+    {"type": "command", "command": "/usr/bin/agent-bus event --kind=session-start"}]}],
+  "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "agent-bus event --kind=user-prompt"}]}],
+  "PreToolUse": [{"hooks": [{"type": "command", "command": "agent-bus event --kind=pre-tool", "async": true}]}],
+  "PostToolUse": [{"hooks": [{"type": "command", "command": "agent-bus event --kind=post-tool", "async": true}]}],
+  "SubagentStart": [{"hooks": [{"type": "command", "command": "agent-bus event --kind=subagent-start"}]}],
+  "SubagentStop": [{"hooks": [{"type": "command", "command": "agent-bus event --kind=subagent-stop"}]}],
+  "Stop": [{"hooks": [
+    {"type": "command", "command": "agent-bus event --kind=stop", "statusMessage": "mine"},
+    {"type": "command", "command": "agent-bus pending --format=hook"}]}],
+  "Interrupt": [{"hooks": [{"type": "command", "command": "agent-bus event --kind=stop", "timeout": 3}]}],
+  "SessionEnd": [{"hooks": [{"type": "command", "command": "agent-bus event --kind=session-end", "timeout": 3}]}]
+}}`
+
+func TestMergeUpgradesTheCodexSetOf038InPlaceOnceAndThenChangesNothing(t *testing.T) {
+	settings := Settings{}
+	if err := json.Unmarshal([]byte(codex038), &settings); err != nil {
+		t.Fatal(err)
+	}
+	report := settings.Inspect(Codex)
+	if len(report.Missing) != 0 || len(report.Duplicates) != 0 || len(report.Outdated) != 9 {
+		t.Fatalf("report = %+v", report)
+	}
+
+	mustMerge(t, settings, Codex)
+	after := settings.Inspect(Codex)
+	if len(after.Missing)+len(after.Duplicates)+len(after.Outdated) != 0 {
+		t.Errorf("after the upgrade: %+v", after)
+	}
+	stop := settings["hooks"].(map[string]any)["Stop"].([]any)
+	if len(stop) != 1 {
+		t.Fatalf("Stop got another group: %v", stop)
+	}
+	first := stop[0].(map[string]any)["hooks"].([]any)[0].(map[string]any)
+	if first["command"] != "agent-bus event --kind=stop --harness=codex" || first["statusMessage"] != "mine" {
+		t.Errorf("first Stop hook = %v", first)
+	}
+	start := settings["hooks"].(map[string]any)["SessionStart"].([]any)[0].(map[string]any)["hooks"].([]any)
+	if start[1].(map[string]any)["command"] != "/usr/bin/agent-bus event --kind=session-start --harness=codex" || len(start) != 2 {
+		t.Errorf("SessionStart hooks = %v", start)
+	}
+
+	before, _ := json.Marshal(settings)
+	mustMerge(t, settings, Codex)
+	if again, _ := json.Marshal(settings); string(again) != string(before) {
+		t.Error("a second merge changed the settings")
+	}
+}
+
+func TestClaudeCodeHooksAreNeverUpgraded(t *testing.T) {
+	settings := Settings{}
+	mustMerge(t, settings, Canonical)
+	if report := settings.Inspect(Canonical); len(report.Outdated) != 0 {
+		t.Errorf("outdated: %v", report.Outdated)
+	}
+	if outdated("agent-bus event --kind=stop --harness=codex", "agent-bus event --kind=stop") {
+		t.Error("a Claude Code hook would lose a flag")
 	}
 }

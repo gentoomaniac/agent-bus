@@ -97,12 +97,19 @@ func (cmd *SetupHooksCmd) setup(out io.Writer, home, workDir, codexHome string) 
 	if cmd.Codex {
 		warnOfTomlHooks(out, filepath.Join(filepath.Dir(target), "config.toml"))
 	}
-	if len(report.Missing) == 0 {
+	if len(report.Missing) == 0 && len(report.Outdated) == 0 {
 		fmt.Fprintf(out, "%s: all hooks are there\n", target)
 		return nil
 	}
 	if cmd.Check {
-		return fmt.Errorf("%s misses %d hooks: %s", target, len(report.Missing), strings.Join(report.Missing, "; "))
+		var problems []string
+		if len(report.Missing) > 0 {
+			problems = append(problems, fmt.Sprintf("misses %d hooks: %s", len(report.Missing), strings.Join(report.Missing, "; ")))
+		}
+		if len(report.Outdated) > 0 {
+			problems = append(problems, fmt.Sprintf("has %d outdated hooks: %s (run without --check to upgrade them)", len(report.Outdated), strings.Join(report.Outdated, "; ")))
+		}
+		return fmt.Errorf("%s %s", target, strings.Join(problems, " and "))
 	}
 	for _, other := range others {
 		otherSettings, err := hooksetup.Read(other)
@@ -120,7 +127,7 @@ func (cmd *SetupHooksCmd) setup(out io.Writer, home, workDir, codexHome string) 
 	if err := hooksetup.Write(target, settings); err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "%s: added %d hooks. %s\n", target, len(report.Missing), restartAdvice)
+	fmt.Fprintf(out, "%s: added %d hooks, upgraded %d. %s\n", target, len(report.Missing), len(report.Outdated), restartAdvice)
 	return nil
 }
 

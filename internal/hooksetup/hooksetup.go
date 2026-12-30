@@ -51,31 +51,60 @@ var Canonical = []Event{
 	{"SessionEnd", []Hook{command("agent-bus event --kind=session-end")}},
 }
 
-// Codex is the hook set for Codex (docs/codex.md; a test keeps the two equal). Codex has no
-// asyncRewake, so no hook can wake an idle session: there is no waiter, and mail is seen at the next
-// turn. It has no StopFailure and no Notification event. Interrupt, a turn cut short, says "idle"
+// Codex is the hook set for Codex (docs/codex.md; a test keeps the two equal). Its event hooks name
+// the harness, so the adapter knows the session id they carry is a Codex one (agent-bus mcp
+// --codex-wake). Codex has no asyncRewake, so no hook can wake an idle session: there is no waiter,
+// and mail is seen at the next turn. It has no StopFailure and no Notification event. Interrupt, a turn cut short, says "idle"
 // like Stop; it and SessionEnd allow a timeout of 1 to 3 seconds only, so they get the longest.
 var Codex = []Event{
-	{"SessionStart", []Hook{command("agent-bus pending --format=session-start"), command("agent-bus event --kind=session-start")}},
-	{"UserPromptSubmit", []Hook{command("agent-bus event --kind=user-prompt")}},
-	{"PreToolUse", []Hook{background("agent-bus event --kind=pre-tool")}},
-	{"PostToolUse", []Hook{background("agent-bus event --kind=post-tool")}},
-	{"SubagentStart", []Hook{command("agent-bus event --kind=subagent-start")}},
-	{"SubagentStop", []Hook{command("agent-bus event --kind=subagent-stop")}},
-	{"Stop", []Hook{command("agent-bus event --kind=stop"), command("agent-bus pending --format=hook")}},
-	{"Interrupt", []Hook{{Type: "command", Command: "agent-bus event --kind=stop", Timeout: 3}}},
-	{"SessionEnd", []Hook{{Type: "command", Command: "agent-bus event --kind=session-end", Timeout: 3}}},
+	{"SessionStart", []Hook{command("agent-bus pending --format=session-start"), command("agent-bus event --kind=session-start --harness=codex")}},
+	{"UserPromptSubmit", []Hook{command("agent-bus event --kind=user-prompt --harness=codex")}},
+	{"PreToolUse", []Hook{background("agent-bus event --kind=pre-tool --harness=codex")}},
+	{"PostToolUse", []Hook{background("agent-bus event --kind=post-tool --harness=codex")}},
+	{"SubagentStart", []Hook{command("agent-bus event --kind=subagent-start --harness=codex")}},
+	{"SubagentStop", []Hook{command("agent-bus event --kind=subagent-stop --harness=codex")}},
+	{"Stop", []Hook{command("agent-bus event --kind=stop --harness=codex"), command("agent-bus pending --format=hook")}},
+	{"Interrupt", []Hook{{Type: "command", Command: "agent-bus event --kind=stop --harness=codex", Timeout: 3}}},
+	{"SessionEnd", []Hook{{Type: "command", Command: "agent-bus event --kind=session-end --harness=codex", Timeout: 3}}},
 }
 
-// signature is a command without the path of the binary, so that "/usr/bin/agent-bus pending
+// arguments is a command without the path of the binary, so that "/usr/bin/agent-bus pending
 // --wait" counts as the entry "agent-bus pending --wait". It is empty for a command that is not an
 // agent-bus hook.
-func signature(command string) string {
+func arguments(command string) string {
 	fields := strings.Fields(command)
 	if len(fields) < 2 || filepath.Base(fields[0]) != "agent-bus" || (fields[1] != "pending" && fields[1] != "event") {
 		return ""
 	}
 	return strings.Join(fields[1:], " ")
+}
+
+// signature is what makes two commands the same hook: the arguments without --harness=..., so that
+// a hooks.json written before the flag existed is the same hook as the one with it.
+func signature(command string) string {
+	var kept []string
+	for _, field := range strings.Fields(arguments(command)) {
+		if !strings.HasPrefix(field, "--harness=") {
+			kept = append(kept, field)
+		}
+	}
+	return strings.Join(kept, " ")
+}
+
+// harnessFlag is the --harness=... argument of a command, or "".
+func harnessFlag(command string) string {
+	for _, field := range strings.Fields(arguments(command)) {
+		if strings.HasPrefix(field, "--harness=") {
+			return field
+		}
+	}
+	return ""
+}
+
+// outdated says that an entry is the hook but lacks the harness flag the set's command has. That
+// flag is all an upgrade adds: the rest of the entry, such as the path of the binary, stays.
+func outdated(entry, canonical string) bool {
+	return harnessFlag(entry) == "" && harnessFlag(canonical) != ""
 }
 
 // Settings is a settings file as read, with every key it holds.
@@ -104,9 +133,8 @@ func Read(path string) (Settings, error) {
 	return settings, nil
 }
 
-// found counts the agent-bus hooks of an event by signature.
-func (settings Settings) found(event string) map[string]int {
-	counts := map[string]int{}
+// entries calls visit with the fields of each hook entry of an event.
+func (settings Settings) entries(event string, visit func(fields map[string]any, command string)) {
 	hooks, _ := settings["hooks"].(map[string]any)
 	groups, _ := hooks[event].([]any)
 	for _, group := range groups {
@@ -115,17 +143,26 @@ func (settings Settings) found(event string) map[string]int {
 		for _, entry := range entries {
 			entryFields, _ := entry.(map[string]any)
 			text, _ := entryFields["command"].(string)
-			if sig := signature(text); sig != "" {
-				counts[sig]++
-			}
+			visit(entryFields, text)
 		}
 	}
+}
+
+// found counts the agent-bus hooks of an event by signature.
+func (settings Settings) found(event string) map[string]int {
+	counts := map[string]int{}
+	settings.entries(event, func(_ map[string]any, command string) {
+		if sig := signature(command); sig != "" {
+			counts[sig]++
+		}
+	})
 	return counts
 }
 
 // Report says what a settings file has of a hook set.
 type Report struct {
 	Missing    []string // "Event: command"
+	Outdated   []string // entries that are the hook without the harness flag the set has; Merge rewrites them
 	Duplicates []string // entries of the set that an event has more than once
 	HasAny     bool     // any agent-bus hook at all
 }
@@ -142,14 +179,19 @@ func (settings Settings) Inspect(set []Event) Report {
 			case n > 1:
 				report.Duplicates = append(report.Duplicates, event.Name+": "+hook.Command)
 			}
+			settings.entries(event.Name, func(_ map[string]any, command string) {
+				if signature(command) == signature(hook.Command) && outdated(command, hook.Command) {
+					report.Outdated = append(report.Outdated, event.Name+": "+command)
+				}
+			})
 		}
 		report.HasAny = report.HasAny || len(counts) > 0
 	}
 	return report
 }
 
-// Merge adds the missing hooks of a set, per event as one new matcher group at the end. Everything
-// else in the settings stays as it is. It refuses settings whose hooks have another shape than
+// Merge adds the missing hooks of a set, per event as one new matcher group at the end, and rewrites
+// the outdated ones in place. Everything else in the settings stays as it is. It refuses settings whose hooks have another shape than
 // the harnesses', since replacing them would lose the owner's.
 func (settings Settings) Merge(set []Event) error {
 	hooks := map[string]any{}
@@ -167,6 +209,13 @@ func (settings Settings) Merge(set []Event) error {
 		}
 	}
 	for _, event := range set {
+		for _, hook := range event.Hooks {
+			settings.entries(event.Name, func(fields map[string]any, command string) {
+				if signature(command) == signature(hook.Command) && outdated(command, hook.Command) {
+					fields["command"] = command + " " + harnessFlag(hook.Command)
+				}
+			})
+		}
 		counts := settings.found(event.Name)
 		var missing []any
 		for _, hook := range event.Hooks {

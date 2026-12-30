@@ -155,3 +155,25 @@ func TestSetupHooksCheckReportsDuplicates(t *testing.T) {
 		t.Errorf("%q, %v", out, err)
 	}
 }
+
+func TestSetupHooksCodexUpgradesAnOldHooksFileInPlace(t *testing.T) {
+	home, work, codexHome := t.TempDir(), t.TempDir(), t.TempDir()
+	file := filepath.Join(codexHome, "hooks.json")
+	old := `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"agent-bus event --kind=stop"}]}]}}`
+	if err := os.WriteFile(file, []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := (&SetupHooksCmd{Codex: true, Check: true}).setup(io.Discard, home, work, codexHome); err == nil || !strings.Contains(err.Error(), "outdated") {
+		t.Errorf("--check on an old file: %v", err)
+	}
+	if err := (&SetupHooksCmd{Codex: true}).setup(io.Discard, home, work, codexHome); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(file)
+	if strings.Count(string(data), "agent-bus event --kind=stop") != 2 || strings.Contains(string(data), `kind=stop"`) {
+		t.Errorf("hooks.json: %s", data) // the Stop and Interrupt entries, both with the flag
+	}
+	if err := (&SetupHooksCmd{Codex: true, Check: true}).setup(io.Discard, home, work, codexHome); err != nil {
+		t.Errorf("--check after the upgrade: %v", err)
+	}
+}

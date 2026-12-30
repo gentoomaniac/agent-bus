@@ -33,7 +33,7 @@ agent-bus setup hooks --codex --check          # only report what is missing; ex
 ```
 
 It merges like [the Claude Code command](claude-code.md#2-add-the-hooks): other hooks stay, a second run
-changes nothing, `--force` writes although the other location has `agent-bus` hooks too. It also warns when
+changes nothing (a file from release 0.3.8 or earlier gets `--harness=codex` added to its event hooks, in place), `--force` writes although the other location has `agent-bus` hooks too. It also warns when
 the `config.toml` beside the file declares `agent-bus` hooks inline, since Codex loads both and would run
 each hook twice. Codex loads a project's `.codex/hooks.json` only for a trusted project.
 
@@ -45,35 +45,35 @@ The file it adds, the set to put in by hand:
     "SessionStart": [
       {"hooks": [
         {"type": "command", "command": "agent-bus pending --format=session-start"},
-        {"type": "command", "command": "agent-bus event --kind=session-start"}
+        {"type": "command", "command": "agent-bus event --kind=session-start --harness=codex"}
       ]}
     ],
     "UserPromptSubmit": [
-      {"hooks": [{"type": "command", "command": "agent-bus event --kind=user-prompt"}]}
+      {"hooks": [{"type": "command", "command": "agent-bus event --kind=user-prompt --harness=codex"}]}
     ],
     "PreToolUse": [
-      {"hooks": [{"type": "command", "command": "agent-bus event --kind=pre-tool", "async": true}]}
+      {"hooks": [{"type": "command", "command": "agent-bus event --kind=pre-tool --harness=codex", "async": true}]}
     ],
     "PostToolUse": [
-      {"hooks": [{"type": "command", "command": "agent-bus event --kind=post-tool", "async": true}]}
+      {"hooks": [{"type": "command", "command": "agent-bus event --kind=post-tool --harness=codex", "async": true}]}
     ],
     "SubagentStart": [
-      {"hooks": [{"type": "command", "command": "agent-bus event --kind=subagent-start"}]}
+      {"hooks": [{"type": "command", "command": "agent-bus event --kind=subagent-start --harness=codex"}]}
     ],
     "SubagentStop": [
-      {"hooks": [{"type": "command", "command": "agent-bus event --kind=subagent-stop"}]}
+      {"hooks": [{"type": "command", "command": "agent-bus event --kind=subagent-stop --harness=codex"}]}
     ],
     "Stop": [
       {"hooks": [
-        {"type": "command", "command": "agent-bus event --kind=stop"},
+        {"type": "command", "command": "agent-bus event --kind=stop --harness=codex"},
         {"type": "command", "command": "agent-bus pending --format=hook"}
       ]}
     ],
     "Interrupt": [
-      {"hooks": [{"type": "command", "command": "agent-bus event --kind=stop", "timeout": 3}]}
+      {"hooks": [{"type": "command", "command": "agent-bus event --kind=stop --harness=codex", "timeout": 3}]}
     ],
     "SessionEnd": [
-      {"hooks": [{"type": "command", "command": "agent-bus event --kind=session-end", "timeout": 3}]}
+      {"hooks": [{"type": "command", "command": "agent-bus event --kind=session-end --harness=codex", "timeout": 3}]}
     ]
   }
 }
