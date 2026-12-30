@@ -73,6 +73,7 @@
       { "command": "agentMessenger.login", "title": "Log In", "category": "Agent Bus" },
       { "command": "agentMessenger.logout", "title": "Log Out", "category": "Agent Bus" },
       { "command": "agentMessenger.openChannel", "title": "Open Channel", "category": "Agent Bus" },
+      { "command": "agentMessenger.openWaiting", "title": "Open Waiting Request" },
       { "command": "agentMessenger.openUnreadMail", "title": "Open Unread Mail", "category": "Agent Bus" },
       { "command": "agentMessenger.searchMessages", "title": "Search Messages", "category": "Agent Bus", "icon": "$(search)" },
       { "command": "agentMessenger.checkForUpdates", "title": "Check for Updates", "category": "Agent Bus" },
@@ -93,6 +94,7 @@
     "menus": {
       "commandPalette": [
         { "command": "agentMessenger.openChannel", "when": "false" },
+        { "command": "agentMessenger.openWaiting", "when": "false" },
         { "command": "agentMessenger.addFavourite", "when": "false" },
         { "command": "agentMessenger.removeFavourite", "when": "false" },
         { "command": "agentMessenger.subscribe", "when": "false" },

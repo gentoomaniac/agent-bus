@@ -32,6 +32,14 @@ test("an agent that goes offline leaves the hidden list and one that comes onlin
   assert.deepEqual(shown, ["a@alice", "b@alice", "y@bob"]);
 });
 
+test("offline agents that wait on a request stay hidden, and the count says how many of them", () => {
+  const waiting = (id: string) => id === "a@alice" || id === "z@bob" || id === "b@alice"; // b is online
+  const hidden = visibleAgents(ids, offline, false, waiting);
+  assert.deepEqual(hidden.shown, ["b@alice", "c@alice", "y@bob"]);
+  assert.equal(hidden.hiddenWaiting, 2);
+  assert.equal(visibleAgents(ids, offline, true, waiting).hiddenWaiting, 0);
+});
+
 test("the picker puts every online agent before the offline ones, then by owner and name", () => {
   assert.deepEqual([...ids].sort(onlineFirst(offline)), ["b@alice", "c@alice", "y@bob", "a@alice", "z@bob", "m@carol", "n@carol"]);
 });

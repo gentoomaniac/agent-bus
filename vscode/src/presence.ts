@@ -1,4 +1,5 @@
 import { Context, Presence } from "./types";
+import { waitingBadgeText } from "./waiting";
 
 // "12s", "5m" or "3h", as the web page says it.
 export function ago(time: string | undefined, now: number): string {
@@ -58,9 +59,11 @@ export function wakeDetail(wake: Presence["wake"]): string {
   return wake.state === "failed" ? "wake failed " + at : `woke ${at}, ${outcomes[wake.state]}`;
 }
 
-// "state · context · N workers · activity (since)" for an agent's row.
+// "state · N waiting · context · N workers · activity (since)" for an agent's row.
 export function describePresence(view: Presence | undefined, now: number): string {
   const parts = [view?.state ?? "offline"];
+  const waiting = waitingBadgeText(view?.waiting);
+  if (waiting) parts.push(waiting);
   if (view?.context) parts.push(contextShort(view.context));
   if (view?.no_hooks) parts.push("⚠ " + noHooksShort);
   const wake = wakeWarning(view);

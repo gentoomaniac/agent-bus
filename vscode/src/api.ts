@@ -1,4 +1,4 @@
-import { Agent, ChangedChannel, Channel, ChannelAction, ChannelChange, Message, Presence, RawMessage, SearchPage, SendRequest, ServerPrefs, Status } from "./types";
+import { Agent, ChangedChannel, Channel, ChannelAction, ChannelChange, Message, Presence, RawMessage, SearchPage, SendRequest, ServerPrefs, Status, WaitingList } from "./types";
 
 export class ApiError extends Error {
   constructor(readonly status: number, readonly code: string, message: string) {
@@ -49,6 +49,9 @@ export class Api {
   }
   presence(): Promise<Presence[]> {
     return this.json("/api/v1/presence");
+  }
+  waiting(agent: string): Promise<WaitingList> {
+    return this.json(`/api/v1/waiting?agent=${encodeURIComponent(agent)}`);
   }
   members(channel: string): Promise<string[]> {
     return this.json(`/api/v1/members?channel=${encodeURIComponent(channel)}`);

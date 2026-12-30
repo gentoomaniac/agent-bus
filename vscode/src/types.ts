@@ -35,6 +35,40 @@ export interface Presence {
   version?: string; // of the adapter, "0.3.3 (81c25a6)"; absent from older ones
   no_hooks?: boolean; // no hook has reached the agent's adapter: it is not told of mail
   wake?: { state: "queued" | "started" | "stalled" | "failed"; at: string }; // last wake of a Codex session
+  waiting?: Waiting; // requests the agent has not answered; absent when none
+  last_contact?: LastContact;
+}
+
+// The count of what an agent has not answered.
+export interface Waiting {
+  count: number; // not older than a day
+  acked?: number; // of those, the agent said "on it"
+  oldest?: string; // of those
+  stale?: number; // older than a day, not in count
+}
+
+export interface LastContact {
+  heartbeat?: string; // the agent's last presence record
+  message?: string; // the last verified message it sent
+}
+
+// A request an agent has not answered. The title is a peer's text, cut to one line by the monitor.
+export interface WaitingItem {
+  id: string;
+  channel: string;
+  sequence: number;
+  from: string;
+  type: string;
+  title?: string;
+  time: string;
+  acked?: boolean;
+  stale?: boolean;
+}
+
+export interface WaitingList {
+  agent: string;
+  items: WaitingItem[]; // open ones oldest first, then the stale ones newest first; at most 20
+  more?: number;
 }
 
 // How many tokens the latest model reply was given; the window's size is not known.

@@ -17,10 +17,15 @@ export function onlineFirst(offline: (id: string) => boolean): (a: string, b: st
   return (a, b) => Number(offline(a)) - Number(offline(b)) || byOwner(a, b);
 }
 
-// The agents the Agents list shows, in order, and how many offline ones it leaves out.
-export function visibleAgents(ids: string[], offline: (id: string) => boolean, showOffline: boolean): { shown: string[]; hiddenOffline: number } {
+// The agents the Agents list shows, in order, how many offline ones it leaves out and how many of
+// those wait on a request. Offline agents stay out even when they wait: showing them is the
+// owner's setting, and the count says what is behind it.
+export function visibleAgents(
+  ids: string[], offline: (id: string) => boolean, showOffline: boolean, waiting: (id: string) => boolean = () => false,
+): { shown: string[]; hiddenOffline: number; hiddenWaiting: number } {
   const sorted = [...ids].sort(byOwnerOnlineFirst(offline));
-  if (showOffline) return { shown: sorted, hiddenOffline: 0 };
+  if (showOffline) return { shown: sorted, hiddenOffline: 0, hiddenWaiting: 0 };
   const shown = sorted.filter((id) => !offline(id));
-  return { shown, hiddenOffline: sorted.length - shown.length };
+  const hidden = sorted.filter(offline);
+  return { shown, hiddenOffline: hidden.length, hiddenWaiting: hidden.filter(waiting).length };
 }

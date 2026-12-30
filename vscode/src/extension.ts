@@ -28,8 +28,8 @@ export function activate(context: vscode.ExtensionContext): void {
   const showOfflineAgents = () => vscode.workspace.getConfiguration("agentMessenger").get<boolean>("showOfflineAgents", false);
   // The "+" of Direct Messages needs an agent to send as; the Agents toggle shows the opposite of the setting.
   const updateViews = () => {
-    const { hiddenOffline } = agentsTree.listedAgents();
-    agentsView.description = hiddenOffline > 0 ? `${hiddenOffline} offline hidden` : undefined;
+    const { hiddenOffline, hiddenWaiting } = agentsTree.listedAgents();
+    agentsView.description = hiddenOffline > 0 ? `${hiddenOffline} offline hidden` + (hiddenWaiting > 0 ? ` (${hiddenWaiting} waiting)` : "") : undefined;
     void vscode.commands.executeCommand("setContext", "agentMessenger.offlineAgentsShown", showOfflineAgents());
     void vscode.commands.executeCommand("setContext", "agentMessenger.hasFavourites", session.prefs.favourites.size > 0);
     void vscode.commands.executeCommand("setContext", "agentMessenger.canSend", session.model.status?.can_send === true);
@@ -49,6 +49,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("agentMessenger.login", () => session.login()),
     vscode.commands.registerCommand("agentMessenger.searchMessages", () => searchMessages(session, chats)),
     vscode.commands.registerCommand("agentMessenger.openChannel", (channelId: string) => chats.open(channelId)),
+    vscode.commands.registerCommand("agentMessenger.openWaiting", (channelId: string, sequence: number) => chats.jumpTo(channelId, sequence).catch((error) => session.report(error))),
     vscode.commands.registerCommand("agentMessenger.addFavourite", (node: Node) => setFavourite(session, node, true)),
     vscode.commands.registerCommand("agentMessenger.removeFavourite", (node: Node) => setFavourite(session, node, false)),
     vscode.commands.registerCommand("agentMessenger.subscribe", (node: Node) => setSubscribed(session, node, true)),

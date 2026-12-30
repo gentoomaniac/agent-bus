@@ -1,7 +1,7 @@
 import { Api } from "./api";
 import { insertMessage, isTargeted } from "./messages";
 import { SseEvent } from "./sse";
-import { Agent, Channel, Message, Presence, Status } from "./types";
+import { Agent, Channel, Message, Presence, Status, WaitingItem } from "./types";
 
 // Where the last-read sequence of each channel is kept between sessions.
 export interface ReadStore {
@@ -20,9 +20,11 @@ export class Model {
   channels: Channel[] = [];
   agents: Agent[] = [];
   presence = new Map<string, Presence>();
+  waiting = new Map<string, WaitingItem[]>(); // what each agent that waits on something has not answered
   live = false; // the event stream is open
   private seen = false; // the first refresh succeeded
   private snapshot = ""; // what the last read of the state returned, as JSON
+  private waitingCounts = new Map<string, string>(); // each agent's waiting count, as JSON, when its list was read
   private pollTimer: ReturnType<typeof setInterval> | undefined;
   private messages = new Map<string, Message[]>();
   private exhausted = new Set<string>(); // channels whose oldest message is loaded
@@ -125,7 +127,29 @@ export class Model {
     for (const channel of this.channels) {
       if (!this.seen && this.lastReads.get(channel.id) === undefined) this.lastReads.set(channel.id, channel.last_sequence);
     }
+    await this.readWaiting();
     return true;
+  }
+
+  // Reads the list of each agent whose waiting count changed since its list was read, and forgets
+  // the lists of agents that wait on nothing now. A list that cannot be read is tried again at the
+  // next read of the state, which the cleared snapshot forces.
+  private async readWaiting(): Promise<void> {
+    for (const agent of [...this.waiting.keys()]) {
+      if (this.presence.get(agent)?.waiting) continue;
+      this.waiting.delete(agent);
+      this.waitingCounts.delete(agent);
+    }
+    await Promise.all([...this.presence.values()].filter((view) => view.waiting).map(async (view) => {
+      const counts = JSON.stringify(view.waiting);
+      if (this.waitingCounts.get(view.agent) === counts) return;
+      try {
+        this.waiting.set(view.agent, (await this.api.waiting(view.agent)).items);
+        this.waitingCounts.set(view.agent, counts);
+      } catch {
+        this.snapshot = "";
+      }
+    }));
   }
 
   private async loadNewer(channel: Channel): Promise<void> {

@@ -7,6 +7,7 @@ import { ago, contextLong, contextShort, describePresence, noHooksLong, recentAc
 import { Session } from "./session";
 import { shortTime } from "./time";
 import { Agent, Channel, Presence } from "./types";
+import { lastContactText, splitWaiting, waitingItemRow, waitingSummary } from "./waiting";
 
 const RECENT_CHILDREN = 3; // recent activities listed under an agent
 const RECENT_TOOLTIP = 10; // and in its tooltip
@@ -17,7 +18,7 @@ export type Node =
   | { kind: "group"; id: string; label: string; children: Node[] }
   | { kind: "channel"; channel: Channel }
   | { kind: "agent"; agent: Agent }
-  | { kind: "agentDetail"; id: string; label: string; description: string; icon: string }; // a worker or a recent activity
+  | { kind: "agentDetail"; id: string; label: string; description: string; icon: string; open?: { channel: string; sequence: number } }; // a worker, a recent activity or a waiting request, which opens its message
 
 // The icon and color of an agent, by presence state. Every error:<kind> looks the same.
 function stateIcon(state: string): vscode.ThemeIcon {
@@ -78,11 +79,13 @@ export class AgentMessengerTree implements vscode.TreeDataProvider<Node> {
 
   // The Agents list: the registry but the monitor's own agent, without the offline ones unless
   // the setting shows them. `hiddenOffline` is how many it left out.
-  listedAgents(): { shown: Agent[]; hiddenOffline: number } {
+  listedAgents(): { shown: Agent[]; hiddenOffline: number; hiddenWaiting: number } {
     const showOffline = vscode.workspace.getConfiguration("agentMessenger").get<boolean>("showOfflineAgents", false);
     const byId = new Map(this.model.agents.filter((agent) => agent.id !== this.model.self).map((agent) => [agent.id, agent]));
-    const { shown, hiddenOffline } = visibleAgents([...byId.keys()], (id) => isOffline(this.model.presence.get(id)?.state), showOffline);
-    return { shown: shown.map((id) => byId.get(id)!), hiddenOffline };
+    const { shown, hiddenOffline, hiddenWaiting } = visibleAgents(
+      [...byId.keys()], (id) => isOffline(this.model.presence.get(id)?.state), showOffline, (id) => !!this.model.presence.get(id)?.waiting?.count,
+    );
+    return { shown: shown.map((id) => byId.get(id)!), hiddenOffline, hiddenWaiting };
   }
 
   // The monitor's own DMs under Direct Messages; under Agent Conversations those of other agents
@@ -119,6 +122,7 @@ export class AgentMessengerTree implements vscode.TreeDataProvider<Node> {
       item.description = node.description;
       item.tooltip = new vscode.MarkdownString().appendText(node.label);
       item.iconPath = new vscode.ThemeIcon(node.icon);
+      if (node.open) item.command = { command: "agentMessenger.openWaiting", title: "Open Message", arguments: [node.open.channel, node.open.sequence] };
       return item;
     }
     const collapsed = this.session.prefs.collapsed.has(node.id);
@@ -174,11 +178,16 @@ export class AgentMessengerTree implements vscode.TreeDataProvider<Node> {
     item.iconPath = undefined;
   }
 
-  // An agent's workers and its latest activities.
+  // An agent's unanswered requests, its workers and its latest activities.
   private agentChildren(agent: Agent): Node[] {
     const view = this.model.presence.get(agent.id);
     if (agent.removed || !view) return [];
     const now = Date.now();
+    const { open, stale } = splitWaiting(this.model.waiting.get(agent.id) ?? []);
+    const waiting = [...open, ...stale].map((item): Node => ({
+      kind: "agentDetail", id: `waiting:${agent.id}:${item.id}`, icon: item.stale ? "clock" : "mail", open: { channel: item.channel, sequence: item.sequence },
+      ...waitingItemRow(item, new Date(now)),
+    }));
     const workers = (view.workers ?? []).map((worker, index): Node => ({
       kind: "agentDetail", id: `worker:${agent.id}:${worker.id ?? index}`, label: worker.description,
       description: [ago(worker.since, now), contextShort(worker.context)].filter(Boolean).join(" · "), icon: "person",
@@ -186,7 +195,7 @@ export class AgentMessengerTree implements vscode.TreeDataProvider<Node> {
     const recent = recentActivity(view, RECENT_CHILDREN).map((entry, index): Node => ({
       kind: "agentDetail", id: `recent:${agent.id}:${index}:${entry.at}`, label: entry.text, description: ago(entry.at, now) + " ago", icon: "history",
     }));
-    return [...workers, ...recent];
+    return [...waiting, ...workers, ...recent];
   }
 
   private agentItem(agent: Agent): vscode.TreeItem {
@@ -208,7 +217,7 @@ export class AgentMessengerTree implements vscode.TreeDataProvider<Node> {
     item.description = describePresence(view, Date.now());
     item.tooltip = this.agentTooltip(agent, view);
     item.iconPath = stateIcon(view?.state ?? "offline");
-    const expandable = (view?.workers?.length ?? 0) + (view?.recent?.length ?? 0) > 0;
+    const expandable = (view?.workers?.length ?? 0) + (view?.recent?.length ?? 0) + (this.model.waiting.get(agent.id)?.length ?? 0) > 0;
     item.collapsibleState = expandable ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.None;
     return item;
   }
@@ -229,6 +238,9 @@ export class AgentMessengerTree implements vscode.TreeDataProvider<Node> {
     if (wakeProblem) tip.appendMarkdown("\n\n⚠ ").appendText(wakeProblem.long);
     if (view?.activity) tip.appendMarkdown("\n\n").appendText(`${view.activity} (${ago(view.activity_since, now)})`);
     if (view?.pending) tip.appendMarkdown("\n\n").appendText(`${view.pending} unread targeted`);
+    const contact = lastContactText(view?.last_contact, new Date(now));
+    if (contact) tip.appendMarkdown("\n\n").appendText(contact);
+    if (view?.waiting) tip.appendMarkdown("\n\n").appendText(waitingSummary(view.waiting, new Date(now)));
     if (view?.workers?.length) {
       tip.appendMarkdown("\n\n**Workers**");
       for (const worker of view.workers) {

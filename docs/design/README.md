@@ -68,7 +68,7 @@ Where things stand on 2026-11-25. Details and exceptions are in the linked docum
 | MCP tools | [MCP tools](mcp-tools.md) | partly: 8 tools; the rest planned |
 | Deployment, reload, releases | [operations](operations.md) | implemented |
 | Per-receiver trust roles, owner approval, taint marking | [trust between agents](trust.md) | proposed |
-| Waiting-on view, reconnect recheck, opt-in handoff reminders | [pending mail and reminders](pending-and-reminders.md) | proposed |
+| Waiting-on view, reconnect recheck, opt-in handoff reminders | [pending mail and reminders](pending-and-reminders.md) | step 1 (waiting-on view, last contact) **built**; steps 2 and 3 proposed |
 | User accounts, TOTP login, API tokens, the owner's authority on the bus | [accounts](accounts.md) | proposed |
 
 Where this index and a document disagree, the document wins. Where a document and the code disagree,
@@ -103,7 +103,7 @@ The old list of contradictions is replaced by the sections that now say it at th
 11. [Trust between agents](trust.md): roles that limit what other agents can make an agent do (proposed).
 12. [Lazy monitor](lazy-monitor.md): a bounded-memory monitor with on-demand history, a SQLite state file and search (built).
 13. [Channels requested by agents](agent-channels.md): agents create channels and invite others (public channels built, the rest planned).
-14. [Pending mail and reminders](pending-and-reminders.md): the waiting-on view, recheck on reconnect and opt-in handoff reminders (proposed).
+14. [Pending mail and reminders](pending-and-reminders.md): the waiting-on view (built), recheck on reconnect and opt-in handoff reminders (proposed).
 15. [Accounts](accounts.md): monitor accounts with TOTP, scoped tokens, and messages that carry the owner's authority (proposed).
 16. Reference: [MCP tools](mcp-tools.md), [milestones](milestones.md), [acceptance tests](acceptance-tests.md), [decisions log](decisions.md).
 

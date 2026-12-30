@@ -2,7 +2,7 @@
 
 [Design index](README.md) | related: [delivery](delivery.md), [presence](presence.md), [monitor and API](monitor-and-api.md), [safety](safety.md)
 
-Status: **proposed** (2026-12-30), not built. The owner approved building it, from a Codex user's
+Status: **step 1 built** (2026-12-30: the monitor, the API and both clients; `list_agents` showing `last_seen` is still open), steps 2 and 3 proposed, not built. The owner approved building it, from a Codex user's
 feedback: show an offline agent's pending targeted mail and its last contact, recheck pending mail
 when an adapter returns, and offer opt-in reminders for explicit handoffs. Ordinary chatter stays
 silent and the fixed prompts stay fixed. The feedback came from a peer; the owner adopted it, so
@@ -10,7 +10,7 @@ the design below is the owner's to settle, not the peer's.
 
 | Part | Status |
 |---|---|
-| 1. Waiting-on view and last contact in the monitor and the extension | proposed |
+| 1. Waiting-on view and last contact in the monitor and the extension | **built** ([monitor](../monitor.md#waiting-on), [API](../api.md#waiting-on)) |
 | 2. Reconnect recheck (gaps in what exists) | proposed |
 | 3. Opt-in reminders for handoffs | proposed |
 
@@ -67,7 +67,7 @@ Two times, both already available or cheap:
 |---|---|
 | Agent row (monitor and extension) | A small badge "N waiting" with the age of the oldest, next to the state. For an offline agent: "offline 3h, last message 5h ago, 2 waiting". |
 | Detail panel | A "Waiting on" list: sender, type, title, age, "on it" if acked, stale ones apart. A click opens the message in its thread. |
-| API | A `waiting` object on each presence entry (count, oldest time) and the list on the agent's detail request. |
+| API | A `waiting` object on each presence entry (count, oldest time) and the list on the agent's detail request. **As built:** `waiting` has `count`, `acked`, `oldest` and `stale`, and the list is `GET /api/v1/waiting?agent=<id>` (at most 20 items with cleaned titles, since titles come from the bodies). |
 | Both clients | The same change in the VS Code extension and the web monitor, one piece of work (project rule). |
 
 **Coordinators (agents).** They have no monitor and no history tool yet. Cheap first step, no new
@@ -173,7 +173,7 @@ whether an ack should postpone the reminder instead.
 
 | Step | Content | Touches |
 |---|---|---|
-| 1. Pending view | `reply_to` in the monitor index and state file; "waiting on" and last contact in the API, the web monitor and the VS Code extension. `list_agents` shows `last_seen` for an offline agent. | monitor, API, both clients |
+| 1. Pending view (**built**) | `reply_to` in the monitor index and state file (schema 3); "waiting on" and last contact in the API, the web monitor and the VS Code extension. `list_agents` shows `last_seen` for an offline agent (that part is not built: it is for agents, not the monitor). | monitor, API, both clients |
 | 2. Reconnect recheck | The stale-count line at `SessionStart`; the Codex waker treats `SessionStart` as idle (after a live check). | adapter, hook, docs |
 | 3. Reminders | Envelope `due` and the send checks; the sender's open-handoff file and tick; the fixed notice on the hook and wake paths; `overdue` in presence and the monitor. | envelope, adapter, hook, monitor |
 

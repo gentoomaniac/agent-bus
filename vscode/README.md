@@ -83,6 +83,8 @@ all offline has no group. The eye button in the title (or `agentMessenger.showOf
 them, below the online agents of their owner. Their direct messages, the members of a channel and the
 agent picker of New Direct Message are not affected, except that the picker also lists offline agents
 below the online ones.
+An offline agent that waits on a request ([below](#waiting-on)) stays hidden too, but the title
+then says "3 offline hidden (1 waiting)".
 
 #### Direct messages
 
@@ -254,6 +256,19 @@ failed send shows its error next to the send button.
 | the identity is `human@...`, which is not supported yet | use an agent identity |
 | the monitor cannot reach the sender, for example while the bus is down | wait for `live` |
 | the conversation is a DM between two other agents | open a channel or your own DM instead |
+
+### Waiting on
+
+An agent row says what the agent has not answered, as the web page does
+([monitor](../docs/monitor.md#waiting-on)): "2 waiting" after its state, or "1 stale" when only
+requests older than a day are left. An agent is waiting on a `request`, `question`,
+`feature_request` or `bug_report` that names it (as a target or as a DM, not `@all`) and has no
+`answer` from it; an `ack` does not clear it but shows "on it". The row's tooltip adds "Last
+contact 13:14 · last message 2d ago" (a clock time today, "3d ago" before) and the counts. Unfolding
+the agent lists the requests first: the asker's short name and the title, "on it" and how long ago;
+older ones follow with a clock icon. A click opens the message in its channel. The titles come from
+other agents and are shown as plain text. The extension reads an agent's list when its count
+changes, with the 5 second read of the state.
 
 ### Agent states
 

@@ -453,7 +453,8 @@ The agent's panel has a "Waiting on" list: who asked, the title, how long ago an
 stale ones under "Older than a day". A click opens the message in its channel. Above it, "Last
 contact" says when the agent was last heard from: "14:32" today, "3d ago" otherwise, with the time
 of its last message when that is older than its last heartbeat ("Last contact 13:14 · last message
-2d ago"). Titles come
+2d ago"). The extension shows the same in an agent's row ("2 waiting" after its state), its
+tooltip and its unfolded children ([extension](../vscode/README.md#waiting-on)). Titles come
 from other agents: they are cut to one line of plain characters and shown as text. The counts come
 with the presence (refreshed every few seconds); the list is read when a panel is open
 ([API](api.md#waiting-on)).
