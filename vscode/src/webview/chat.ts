@@ -308,15 +308,21 @@ function showMessage(sequence: number): void {
   target.classList.add("flash");
 }
 
-// `row` carries the thread view's depth and what a reply answers; `withReplyLine` is false where
+// `row` carries the thread view's depth and what a reply answers; `retyped`: the type differs from the row above; `withReplyLine` is false where
 // the parent is the row right above. A thread root whose subtree has unseen mail is `highlighted`.
-function renderMessage(row: ThreadRow, continued: boolean, isNew: boolean, highlighted: boolean, withReplyLine: boolean): HTMLElement {
+function renderMessage(row: ThreadRow, continued: boolean, retyped: boolean, isNew: boolean, highlighted: boolean, withReplyLine: boolean): HTMLElement {
   const { message } = row;
   const item = el("div", (continued ? "message continued" : "message") + (row.depth > 0 ? " depth-" + row.depth : "") + (highlighted ? " has-new" : ""));
   item.dataset.sequence = String(message.sequence);
   const replyLine = withReplyLine ? renderReplyLine(row) : undefined;
   if (replyLine) item.append(replyLine);
   if (!continued) item.append(renderHeader(message, isNew ? "New" : highlighted ? "new" : undefined));
+  // A follow-up of another type says so on a line of its own, as the header would.
+  else if (retyped && message.type) {
+    const line = el("div", "meta retype");
+    line.append(renderTag("badge", message.type, { key: "type", value: message.type }));
+    item.append(line);
+  }
   if (continued || message.title || message.text) item.append(renderBox(message, continued));
   if (message.reason && message.status !== "verified") item.append(el("div", "warning", message.reason));
   return item;
@@ -440,10 +446,10 @@ function render(first = false): void {
       }
     }
     // A divider, or a thread with unseen mail (its "new" badge sits in the header), is not grouped.
-    const grouped = state.groupMessages && !isNew && !summary?.unseen && continuesGroup(previous, row);
+    const grouped = state.groupMessages && !isNew && !summary?.unseen && continuesGroup(previous, row, threaded);
     // A follow-up of a group answers the same parent as the row above, which already says so.
     const withReplyLine = !grouped && !(threaded && row.parent && previous?.message === row.parent);
-    const item = renderMessage(row, grouped, isNew && threaded, summary?.unseen === true, withReplyLine);
+    const item = renderMessage(row, grouped, previous?.message.type !== row.message.type, isNew && threaded, summary?.unseen === true, withReplyLine);
     if (!threaded && inThread) {
       item.classList.add("in-thread");
       item.style.setProperty("--thread-hue", String(threadHue(key)));

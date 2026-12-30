@@ -405,6 +405,7 @@ export class ChatPanels implements vscode.Disposable {
   @keyframes flash { from { background: var(--vscode-editor-findMatchHighlightBackground); } to { background: transparent; } }
   .message { padding: 6px 12px; font-family: var(--vscode-editor-font-family, var(--vscode-font-family)); font-size: var(--vscode-editor-font-size, inherit); }
   .message.continued { padding-top: 0; }
+  .meta.retype { margin: 0 0 0 var(--name-indent); }
   .meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); }
   .meta .time { margin-left: auto; }
   .dot { flex: none; box-sizing: border-box; width: 8px; height: 8px; margin-right: 2px; border-radius: 50%; background: var(--vscode-disabledForeground); }

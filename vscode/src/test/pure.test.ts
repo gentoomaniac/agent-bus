@@ -124,28 +124,31 @@ test("ambiguousNames lists the short names of more than one agent, and displayNa
   assert.equal(displayName("plain", ambiguous), "plain");
 });
 
-test("continuesGroup joins as the web page does", () => {
+test("continuesGroup joins as the web page's phone layout does", () => {
   const row = (extra: Partial<Message>, parent?: Message): ThreadRow => ({ message: message(2, { from: "a@x", to: "general", time: "2026-11-24T12:01:00Z", ...extra }), depth: 0, parent });
   const first = row({ time: "2026-11-24T12:00:00Z" });
-  assert.equal(continuesGroup(undefined, first), false);
-  assert.equal(continuesGroup(first, row({})), true);
-  assert.equal(continuesGroup(first, row({ time: "2026-11-24T12:04:59Z" })), true);
-  assert.equal(continuesGroup(first, row({ time: "2026-11-24T12:05:00Z" })), false);
-  assert.equal(continuesGroup(first, row({ from: "b@y" })), false);
-  assert.equal(continuesGroup(first, row({ from: undefined })), false);
-  assert.equal(continuesGroup(first, row({ to: "ops" })), false);
-  assert.equal(continuesGroup(first, row({ type: "question" })), false);
-  assert.equal(continuesGroup(first, row({ status: "unknown_sender" })), false);
-  assert.equal(continuesGroup(first, row({ time: "not a time" })), false);
-  assert.equal(continuesGroup(first, row({ title: "A title", targets: ["b@y"] })), true); // neither counts, as on the web page
+  assert.equal(continuesGroup(undefined, first, false), false);
+  assert.equal(continuesGroup(first, row({}), false), true);
+  assert.equal(continuesGroup(first, row({ time: "2026-11-24T12:04:59Z" }), false), true);
+  assert.equal(continuesGroup(first, row({ time: "2026-11-24T12:05:00Z" }), false), false);
+  assert.equal(continuesGroup(first, row({ from: "b@y" }), false), false);
+  assert.equal(continuesGroup(first, row({ from: undefined }), false), false);
+  assert.equal(continuesGroup(first, row({ to: "ops" }), false), false);
+  assert.equal(continuesGroup(first, row({ type: "question" }), false), true); // the grouped line shows the type
+  assert.equal(continuesGroup(first, row({ status: "unknown_sender" }), false), false);
+  assert.equal(continuesGroup(first, row({ time: "not a time" }), false), false);
+  assert.equal(continuesGroup(first, row({ title: "A title", targets: ["b@y"] }), false), true); // neither counts, as on the web page
   const parent = message(1);
-  assert.equal(continuesGroup(first, row({}, parent)), false);
-  assert.equal(continuesGroup(row({}, parent), row({}, parent)), true);
+  assert.equal(continuesGroup(first, row({}, parent), false), false); // a reply keeps its quote
+  assert.equal(continuesGroup(row({}, parent), row({}, parent), false), true);
+  assert.equal(continuesGroup(row({}, parent), row({}), false), true); // a plain message may follow a reply in the flat list
+  assert.equal(continuesGroup(row({}, parent), row({}), true), false); // not in the thread view
   // A reply to a message that is not loaded keeps its own header and "not shown here" line.
   const answering = (id: string): ThreadRow => ({ ...row({}), replyTo: id });
-  assert.equal(continuesGroup(first, answering("x")), false);
-  assert.equal(continuesGroup(answering("x"), answering("y")), false);
-  assert.equal(continuesGroup(answering("x"), answering("x")), true);
+  assert.equal(continuesGroup(first, answering("x"), false), false);
+  assert.equal(continuesGroup(answering("x"), answering("y"), false), false);
+  assert.equal(continuesGroup(answering("x"), answering("x"), false), true);
+  assert.equal(continuesGroup(answering("x"), row({}), false), true);
 });
 
 test("describePresence says state, activity and how long; ago counts s, m and h", () => {

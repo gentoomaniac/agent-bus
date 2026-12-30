@@ -20,13 +20,16 @@ export function isTargeted(message: Message, agent: string): boolean {
   return (message.targets ?? []).some((target) => target === ALL || target === agent);
 }
 
-// Whether the row continues the previous one's group, as on the web page: the same sender wrote
-// it to the same place, with the same type and verification status, within five minutes, and
-// answering the same message (loaded or not).
-export function continuesGroup(previous: ThreadRow | undefined, row: ThreadRow): boolean {
-  if (!previous || !row.message.from || previous.parent !== row.parent || previous.replyTo !== row.replyTo) return false;
+// Whether the row continues the previous one's group, as on the web page's phone layout: the same
+// sender wrote it to the same place, with the same verification status, within five minutes. The
+// type may differ (the grouped line shows it). It answers the same message (loaded or not) as the
+// row above; in the flat list a plain message may also follow a reply, whose quote stays on the first.
+export function continuesGroup(previous: ThreadRow | undefined, row: ThreadRow, threaded: boolean): boolean {
+  if (!previous || !row.message.from) return false;
+  const sameReply = previous.parent === row.parent && previous.replyTo === row.replyTo;
+  if (!sameReply && (threaded || row.parent || row.replyTo)) return false;
   const [before, message] = [previous.message, row.message];
-  return before.from === message.from && before.to === message.to && before.type === message.type && before.status === message.status
+  return before.from === message.from && before.to === message.to && before.status === message.status
     && Date.parse(message.time ?? "") - Date.parse(before.time ?? "") < GROUP_WINDOW_MS;
 }
 
