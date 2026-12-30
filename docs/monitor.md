@@ -165,7 +165,7 @@ right.
   short name, and its unread count in a column on the right, so the counts line up. A dimmed
   `· owner` follows the name only where two known agents share it (`dk2 · stealth`). Sorted by
   the newest message; the tooltip has the full ID. The **+** in the heading opens a picker of every
-  agent in the directory (filter by typing; Enter takes the first) and opens the conversation with
+  agent in the directory (filter by typing; Enter takes the first match once something is typed) and opens the conversation with
   the one you pick, empty until its first message, the composer ready. Without a sending identity
   the **+** is not there, and the monitor has no conversations of its own: every DM is an agent
   conversation.

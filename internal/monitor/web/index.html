@@ -97,8 +97,9 @@
   li.item .unread-slot { flex: none; min-width: 2.6em; text-align: right; }
   /* What agents say to each other is not the owner's to act on: its count is text, not the badge. */
   li.item .unread.quiet { background: none; color: var(--side-muted); padding: 0; }
-  li.show-all { padding: var(--row-pad) 12px; cursor: pointer; color: var(--side-muted); font-size: var(--font-s); }
-  li.show-all:hover { background: var(--side-hover); }
+  li.show-all button { all: unset; box-sizing: border-box; width: 100%; padding: var(--row-pad) 12px; cursor: pointer; color: var(--side-muted); font-size: var(--font-s); }
+  li.show-all button:hover { background: var(--side-hover); }
+  li.show-all button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   #direct-filter { width: 100%; margin-top: 10px; }
   #direct-agents { margin-top: 6px; max-height: 50vh; overflow-y: auto; }
   #direct-agents button { all: unset; box-sizing: border-box; width: 100%; padding: var(--row-pad) 8px; cursor: pointer; display: flex; align-items: center; min-width: 0; }
@@ -1624,7 +1625,12 @@ function renderAgentConversations(conversations) {
   const recent = conversations.filter((channel) => Date.now() - lastActivity(channel) < RECENT_CONVERSATION_MS);
   const shown = conversations.filter((channel) => channel.id === state.selected || (!folded && (state.showAllConversations || recent.includes(channel))));
   const toggle = !folded && recent.length < conversations.length
-    ? [el("li", { class: "show-all", onclick: () => { state.showAllConversations = !state.showAllConversations; renderSidebar(); } }, state.showAllConversations ? "Show recent only" : "Show all")]
+    ? [el("li", { class: "show-all" }, el("button", { type: "button", onclick: () => {
+      state.showAllConversations = !state.showAllConversations;
+      renderSidebar();
+      // The list was rebuilt: keep the keyboard on the button that moved.
+      document.querySelector("li.show-all button")?.focus();
+    } }, state.showAllConversations ? "Show recent only" : "Show all"))]
     : [];
   $("agentconvs").replaceChildren(...shown.map(channelItem), ...toggle, ...(folded || conversations.length ? [] : [el("li", { class: "empty" }, "none")]));
 }
@@ -1801,7 +1807,7 @@ $("new-direct").addEventListener("click", () => {
 });
 $("direct-filter").addEventListener("input", renderDirectPicker);
 $("direct-filter").addEventListener("keydown", (event) => {
-  if (event.key === "Enter") $("direct-agents").querySelector("button")?.click();
+  if (event.key === "Enter" && event.target.value.trim()) $("direct-agents").querySelector("button")?.click();
 });
 $("cancel-direct").addEventListener("click", () => $("direct-dialog").close());
 $("direct-dialog").addEventListener("click", (event) => { if (event.target === $("direct-dialog")) $("direct-dialog").close(); });
@@ -2012,7 +2018,7 @@ function ambiguousNames(agentIds) {
 // owners tell them apart: prefix "dk2: " and the sides "gentoobox" and "stealth".
 function conversationSides(agentIds) {
   const [first, second] = agentIds;
-  if (shortName(first) === shortName(second)) return { prefix: shortName(first) + ": ", sides: agentIds.map(ownerOf) };
+  if (agentIds.length === 2 && shortName(first) === shortName(second)) return { prefix: shortName(first) + ": ", sides: agentIds.map(ownerOf) };
   return { prefix: "", sides: agentIds.map(shortName) };
 }
 
