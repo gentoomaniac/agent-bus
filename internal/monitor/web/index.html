@@ -2376,8 +2376,8 @@ function renderMessage(message, grouped, depth, reply, thread, retyped) {
       el("button", { class: "raw-button", type: "button", title: "Raw message", "aria-label": "Raw message", "aria-haspopup": "dialog", onclick: () => showRawMessage(message) }, "{ }"),
       ...(reply ? [reply] : []),
       header,
-      // A phone groups messages of different types; the type of this one shows on its own line.
-      ...(grouped && retyped && message.type ? [el("div", { class: "meta retype" }, tagButton("pill", "type", message.type, message.type))] : []),
+      // A phone groups messages of different types; the type of this one shows on its own line, unless it is the default.
+      ...(grouped && retyped && message.type && message.type !== MESSAGE_TYPES[0] ? [el("div", { class: "meta retype" }, tagButton("pill", "type", message.type, message.type))] : []),
       ...(targets.length ? [el("div", { class: "targets-row" }, ...targets)] : []),
       ...(message.title ? [el("div", { class: "title" }, message.title)] : []),
       ...(message.text ? [el("div", { class: "text" }, message.text)] : []),
