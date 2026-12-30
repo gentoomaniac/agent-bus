@@ -2,6 +2,7 @@ package monitor
 
 import (
 	"testing"
+	"time"
 
 	"git.srv.gentoomaniac.net/marco/agent-messenger/internal/bus"
 )
@@ -70,5 +71,27 @@ func TestChannelsCarryTheCountsOfTheSharedReadMarkers(t *testing.T) {
 	// so all of it is unread. The monitor has no agent here, so @all is all that is aimed at it.
 	if got := counts(); got["general"] != [2]int{3, 1} || got["group:ops"] != [2]int{1, 1} {
 		t.Errorf("counts = %v, want general {3, 1} and group:ops {1, 1}", got)
+	}
+}
+
+func TestChannelsCarryTheTimeOfTheirNewestMessage(t *testing.T) {
+	monitor := New(Config{})
+	first := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	for _, message := range []Message{
+		{Sequence: 1, Channel: "dm:a@x:b@x", Status: Verified, Time: first},
+		{Sequence: 2, Channel: "dm:a@x:b@x", Status: Verified, Time: first.Add(time.Hour)},
+		{Sequence: 3, Channel: "dm:a@x:b@x", Status: Rejected, Reason: "not json"}, // no time: the one before counts
+	} {
+		monitor.index.add(message)
+	}
+	times := map[string]time.Time{}
+	for _, channel := range monitor.Channels() {
+		times[channel.ID] = channel.LastTime
+	}
+	if want := first.Add(time.Hour); !times["dm:a@x:b@x"].Equal(want) {
+		t.Errorf("dm last time %v, want %v", times["dm:a@x:b@x"], want)
+	}
+	if !times["general"].IsZero() {
+		t.Errorf("an empty channel has time %v", times["general"])
 	}
 }

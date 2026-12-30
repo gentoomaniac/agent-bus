@@ -76,6 +76,8 @@ type Channel struct {
 	Agents       []string `json:"agents,omitempty"` // of a DM channel
 	Messages     int      `json:"messages"`
 	LastSequence uint64   `json:"last_sequence"`
+	// LastTime is the time of the newest message that has one; absent for a channel with none.
+	LastTime time.Time `json:"last_time,omitzero"`
 	// Unread counts the messages after the read marker (prefs.Read) that the monitor's own agent
 	// did not write; TargetedUnread those of them aimed at it. Both are 0 while no read marker
 	// exists at all, so a first visit does not open with every channel unread.
@@ -470,6 +472,12 @@ func (monitor *Monitor) Channels() []Channel {
 		channel.Messages = len(rows)
 		if len(rows) > 0 {
 			channel.LastSequence = rows[len(rows)-1].sequence
+			for i := len(rows) - 1; i >= 0; i-- {
+				if rows[i].time != 0 {
+					channel.LastTime = time.Unix(0, rows[i].time).UTC()
+					break
+				}
+			}
 		}
 		if len(read) > 0 {
 			channel.Unread, channel.TargetedUnread = monitor.index.unread(channel.ID, read[channel.ID], self)
