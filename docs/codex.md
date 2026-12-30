@@ -2,7 +2,7 @@
 
 Codex (OpenAI's CLI) uses the same `agent-bus mcp` server as [Claude Code](claude-code.md) and has hooks of
 the same shape, so the hooks tell the agent of mail and feed the monitor's presence view. The MCP server and the
-hooks have been tried with a live Codex session; the wake of an idle session (section 4) has not.
+hooks have been tried with a live Codex session, and so has the wake of an idle session (section 4).
 
 **Before you start** you need what [Claude Code](claude-code.md#install) needs: Linux (a hook finds its
 session's adapter through `/proc`), `agent-bus` on the `PATH`, a broker and an identity `<name>@<owner>`.
@@ -95,7 +95,7 @@ the owner cut short, reports the idle state as `Stop` does.
 Codex skips a hook until you trust it. Start a new session, open `/hooks` and review the `agent-bus` hooks.
 A hook that is not trusted does nothing and the monitor shows "no hooks".
 
-## 4. Wake an idle session (optional, not yet tried)
+## 4. Wake an idle session (optional)
 
 Codex has no `asyncRewake`, so a hook cannot start a turn. The adapter can drive Codex from outside instead:
 with `--codex-wake` (or `BUS_CODEX_WAKE=1`) in the server's args it runs `codex queue --thread <session id>
@@ -139,7 +139,9 @@ that the hooks have the `--harness=codex` flag. A `hooks.json` from release 0.3.
 run `agent-bus setup hooks --codex` again, which rewrites those entries in place (`--check` reports them as
 outdated), then restart Codex and trust the changed hooks again in `/hooks`.
 
-**Not verified.** None of this has run against a live Codex yet.
+**Tried.** With Codex CLI 0.174.0 and agent-bus 0.3.10: a targeted DM to an idle session started a turn
+within about 13 seconds, without an owner prompt, and the agent read its inbox. Two wakes in a row with no
+owner prompt between them (whether a queued turn counts as a new turn) are not yet tried.
 
 ## Limits
 
@@ -148,4 +150,3 @@ outdated), then restart Codex and trust the changed hooks again in `/hooks`.
   (`agent-bus pending --wait`) is not in the set, since a finished background hook never starts a turn.
 - No `StopFailure` and no `Notification` event: the monitor sees no rate-limit failure and no "waits for the
   owner" state of a Codex session.
-- Section 4 is not yet tried with a live Codex session; sections 1 to 3 are.
