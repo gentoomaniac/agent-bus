@@ -452,7 +452,13 @@ and commit, for example `0.3.3 (81c25a6)`; the monitor shows it as "Version", an
 than the field shows no line. When no hook of the session has reached the adapter 2 minutes after
 it started, the record says so and the agent's row shows "no hooks: mail waits until the agent
 looks" as a warning, with "run `agent-bus setup hooks` (Codex: `--codex`) and restart the session"
-and a pointer to [Hooks never fire](troubleshooting.md#hooks-never-fire) in its detail panel. It
+and a pointer to [Hooks never fire](troubleshooting.md#hooks-never-fire) in its detail panel. A
+Codex session run with `--codex-wake` also publishes the outcome of its last wake
+([codex.md](codex.md#4-wake-an-idle-session-optional)): the detail panel says "woke 16:13, turn
+started" (or "queued, no turn yet", "no turn started"; "wake failed 16:13"). When the wake
+stalled (`codex queue` took the message but no turn started within a minute) or failed, the row
+also warns "wake stalled: mail waits until the agent looks" (or "wake failed: ..."), with the
+reason as its tooltip; the next hook notice still announces the mail. It
 publishes on change, at most every 3 seconds, and every 30 seconds as a heartbeat. The monitor shows
 an agent offline when its heartbeat is more than 90 seconds old. The events come from the harness's
 hooks, see

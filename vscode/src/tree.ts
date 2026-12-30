@@ -2,7 +2,7 @@ import * as vscode from "vscode";
 import { categorize, describeChannel } from "./channels";
 import { ambiguousNames, conversationSides, isOwnDirect, otherAgent, splitDirects } from "./conversations";
 import { byOwner, dmAgents, groupBy, ownerOf, shortName } from "./names";
-import { ago, contextLong, contextShort, describePresence, noHooksLong, recentActivity } from "./presence";
+import { ago, contextLong, contextShort, describePresence, noHooksLong, recentActivity, wakeDetail, wakeWarning } from "./presence";
 import { Session } from "./session";
 import { shortTime } from "./time";
 import { Agent, Channel, Presence } from "./types";
@@ -210,6 +210,10 @@ export class AgentMessengerTree implements vscode.TreeDataProvider<Node> {
     if (view?.context) tip.appendMarkdown("\n\n**Context** ").appendText(contextLong(view.context, now));
     if (view?.version) tip.appendMarkdown("\n\n**Version** ").appendText(view.version);
     if (view?.no_hooks) tip.appendMarkdown("\n\n⚠ ").appendText(noHooksLong);
+    const wakeLine = wakeDetail(view?.wake);
+    if (wakeLine) tip.appendMarkdown("\n\n").appendText(wakeLine);
+    const wakeProblem = wakeWarning(view);
+    if (wakeProblem) tip.appendMarkdown("\n\n⚠ ").appendText(wakeProblem.long);
     if (view?.activity) tip.appendMarkdown("\n\n").appendText(`${view.activity} (${ago(view.activity_since, now)})`);
     if (view?.pending) tip.appendMarkdown("\n\n").appendText(`${view.pending} unread targeted`);
     if (view?.workers?.length) {

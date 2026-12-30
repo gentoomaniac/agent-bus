@@ -31,11 +31,40 @@ export function contextLong(context: Context, now: number): string {
 export const noHooksShort = "no hooks: mail waits until the agent looks";
 export const noHooksLong = noHooksShort + '. Run `agent-bus setup hooks` (Codex: `--codex`) and restart the session (docs/troubleshooting.md, "Hooks never fire").';
 
+// The warning for a Codex wake that did not start a turn, as the web page says it; null for any
+// other wake state, which only shows in the detail.
+export function wakeWarning(view: Presence | undefined): { short: string; long: string } | null {
+  if (view?.wake?.state === "stalled") {
+    return {
+      short: "wake stalled: mail waits until the agent looks",
+      long: "wake stalled: mail waits until the agent looks (`codex queue` took the message, but no turn started within a minute; the next hook notice announces the mail)",
+    };
+  }
+  if (view?.wake?.state === "failed") {
+    return {
+      short: "wake failed: mail waits until the agent looks",
+      long: "wake failed: mail waits until the agent looks (`codex queue` kept failing; the next hook notice announces the mail)",
+    };
+  }
+  return null;
+}
+
+// "woke 16:13, turn started" for the detail, in local time; empty without a known wake.
+export function wakeDetail(wake: Presence["wake"]): string {
+  const outcomes = { queued: "queued, no turn yet", started: "turn started", stalled: "no turn started" };
+  const time = new Date(wake?.at ?? "");
+  if (!wake || !(wake.state in outcomes || wake.state === "failed") || Number.isNaN(time.getTime())) return "";
+  const at = String(time.getHours()).padStart(2, "0") + ":" + String(time.getMinutes()).padStart(2, "0");
+  return wake.state === "failed" ? "wake failed " + at : `woke ${at}, ${outcomes[wake.state]}`;
+}
+
 // "state · context · N workers · activity (since)" for an agent's row.
 export function describePresence(view: Presence | undefined, now: number): string {
   const parts = [view?.state ?? "offline"];
   if (view?.context) parts.push(contextShort(view.context));
   if (view?.no_hooks) parts.push("⚠ " + noHooksShort);
+  const wake = wakeWarning(view);
+  if (wake) parts.push("⚠ " + wake.short);
   const workers = view?.workers?.length ?? 0;
   if (workers > 0) parts.push(workers + (workers === 1 ? " worker" : " workers"));
   if (view?.activity) {

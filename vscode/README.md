@@ -266,7 +266,11 @@ version ("Version 0.3.3 (81c25a6)"); an adapter older than the field shows no su
 none of whose hooks has reached its adapter 2 minutes after it started shows "⚠ no hooks: mail waits
 until the agent looks" in its row, and the tooltip says to run `agent-bus setup hooks` (Codex:
 `--codex`) and restart the session, with a pointer to
-[Hooks never fire](../docs/troubleshooting.md#hooks-never-fire).
+[Hooks never fire](../docs/troubleshooting.md#hooks-never-fire). For a Codex session woken by the
+adapter (`--codex-wake`) the tooltip says how the last wake went ("woke 16:13, turn started"); a wake
+that stalled or failed shows "⚠ wake stalled: mail waits until the agent looks" (or "wake failed:
+...") in the row too, since the mail then waits for the next hook notice
+([codex.md](../docs/codex.md#4-wake-an-idle-session-optional)).
 
 Besides the stream, the extension reads the channels, agents, status and presence again every 5
 seconds, as the web page does, and updates the view only when something changed. So a new empty

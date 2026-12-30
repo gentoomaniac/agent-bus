@@ -1643,6 +1643,28 @@ function agentLine(agentId, view) {
 const noHooksShort = "no hooks: mail waits until the agent looks";
 const noHooksLong = noHooksShort + ". Run `agent-bus setup hooks` (Codex: `--codex`) and restart the session (docs/troubleshooting.md, \"Hooks never fire\").";
 
+// The last wake of a Codex session (docs/codex.md, section 4). Only a stalled or failed one warns.
+const wakeWarnings = {
+  stalled: "wake stalled: mail waits until the agent looks",
+  failed: "wake failed: mail waits until the agent looks",
+};
+const wakeWarningTips = {
+  stalled: " (`codex queue` took the message, but no turn started within a minute; the next hook notice announces the mail)",
+  failed: " (`codex queue` kept failing; the next hook notice announces the mail)",
+};
+
+function wakeWarning(view) {
+  const text = view.wake && wakeWarnings[view.wake.state];
+  return text ? { short: text, long: text + wakeWarningTips[view.wake.state] } : null;
+}
+
+function wakeDetail(wake) {
+  const time = new Date(wake.at);
+  const at = String(time.getHours()).padStart(2, "0") + ":" + String(time.getMinutes()).padStart(2, "0");
+  const outcomes = { queued: "queued, no turn yet", started: "turn started", stalled: "no turn started", failed: "failed" };
+  return wake.state === "failed" ? "wake failed " + at : "woke " + at + ", " + outcomes[wake.state];
+}
+
 function agentSummary(view) {
   const parts = [];
   if (view.context) parts.push(contextShort(view.context));
@@ -1650,8 +1672,12 @@ function agentSummary(view) {
   if (view.activity) parts.push(view.activity + " (" + ago(view.activity_since) + ")");
   const text = parts.join(" \u00b7 ");
   const summary = parts.length ? el("div", { class: "agent-sub", title: text }, text) : "";
-  if (!view.no_hooks) return summary;
-  return el("div", {}, summary, el("div", { class: "agent-sub warn", title: noHooksLong }, noHooksShort));
+  const warnings = [];
+  if (view.no_hooks) warnings.push(el("div", { class: "agent-sub warn", title: noHooksLong }, noHooksShort));
+  const wake = wakeWarning(view);
+  if (wake) warnings.push(el("div", { class: "agent-sub warn", title: wake.long }, wake.short));
+  if (!warnings.length) return summary;
+  return el("div", {}, summary, ...warnings);
 }
 
 function showDetail(agentId) {
@@ -1674,6 +1700,7 @@ function renderDetail() {
     ...(view.context ? [el("div", { class: "entry" }, "Context: " + contextLong(view.context))] : []),
     ...(view.version ? [el("div", { class: "entry" }, "Version: " + view.version)] : []),
     ...(view.no_hooks ? [el("div", { class: "entry warn" }, noHooksLong)] : []),
+    ...(view.wake ? [el("div", { class: "entry" + (wakeWarning(view) ? " warn" : "") }, wakeDetail(view.wake))] : []),
     ...(view.pending ? [el("div", { class: "entry" }, view.pending + " unread targeted")] : []),
     ...(workers.length ? [el("h2", {}, "Workers"), ...workers] : []),
     el("h2", {}, "Recent activity"), ...(recent.length ? recent : [el("div", { class: "entry muted" }, "none")]));

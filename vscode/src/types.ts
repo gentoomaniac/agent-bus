@@ -34,6 +34,7 @@ export interface Presence {
   context?: Context; // of the session's latest model reply
   version?: string; // of the adapter, "0.3.3 (81c25a6)"; absent from older ones
   no_hooks?: boolean; // no hook has reached the agent's adapter: it is not told of mail
+  wake?: { state: "queued" | "started" | "stalled" | "failed"; at: string }; // last wake of a Codex session
 }
 
 // How many tokens the latest model reply was given; the window's size is not known.

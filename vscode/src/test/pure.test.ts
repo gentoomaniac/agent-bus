@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ago, contextLong, contextShort, describePresence, noHooksShort, presenceClass, recentActivity, shortTokens } from "../presence";
+import { ago, contextLong, contextShort, describePresence, noHooksShort, presenceClass, wakeDetail, wakeWarning, recentActivity, shortTokens } from "../presence";
 import { matchTargets, mentionBefore, mentionText, resolveTarget } from "../completion";
 import { categorize, channelNameProblem, describeChannel, destinationOf, dmChannelId, groupName, invitableAgents } from "../channels";
 import { byOwner, dmAgents, groupBy, ownerOf, shortName } from "../names";
@@ -168,6 +168,28 @@ test("an agent without hooks says so in its row", () => {
   const now = Date.parse("2026-11-24T12:10:00Z");
   assert.equal(describePresence({ agent: "a", state: "idle", no_hooks: true }, now), "idle · ⚠ " + noHooksShort);
   assert.equal(describePresence({ agent: "a", state: "idle", no_hooks: false }, now), "idle");
+});
+
+test("a wake that stalled or failed warns in the row, the others do not", () => {
+  const now = Date.parse("2026-11-24T12:10:00Z");
+  const at = "2026-11-24T12:00:00Z";
+  assert.equal(describePresence({ agent: "a", state: "idle", wake: { state: "stalled", at } }, now), "idle · ⚠ wake stalled: mail waits until the agent looks");
+  assert.equal(describePresence({ agent: "a", state: "idle", wake: { state: "failed", at } }, now), "idle · ⚠ wake failed: mail waits until the agent looks");
+  for (const state of ["queued", "started"] as const) {
+    assert.equal(describePresence({ agent: "a", state: "idle", wake: { state, at } }, now), "idle");
+  }
+  assert.equal(wakeWarning({ agent: "a", state: "idle" }), null);
+});
+
+test("the wake's detail line says when it woke and what came of it", () => {
+  const at = new Date(2026, 10, 24, 16, 13).toISOString();
+  assert.equal(wakeDetail({ state: "started", at }), "woke 16:13, turn started");
+  assert.equal(wakeDetail({ state: "queued", at }), "woke 16:13, queued, no turn yet");
+  assert.equal(wakeDetail({ state: "stalled", at }), "woke 16:13, no turn started");
+  assert.equal(wakeDetail({ state: "failed", at }), "wake failed 16:13");
+  assert.equal(wakeDetail(undefined), "");
+  assert.equal(wakeDetail({ state: "bogus" as "failed", at }), "");
+  assert.equal(wakeDetail({ state: "started", at: "not a time" }), "");
 });
 
 test("recentActivity is newest first and limited", () => {
