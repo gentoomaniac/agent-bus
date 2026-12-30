@@ -167,7 +167,8 @@ outdated), then restart Codex and trust the changed hooks again in `/hooks`.
 
 **Tried.** With Codex CLI 0.174.0 and agent-bus 0.3.10: a targeted DM to an idle session started a turn
 within about 13 seconds, without an owner prompt, and the agent read its inbox. Two wakes in a row with no
-owner prompt between them (whether a queued turn counts as a new turn) are not yet tried.
+owner prompt between them also worked (0.3.10, 35 minutes apart), so a queued turn ends the idle spell
+like any other. A wake of a fresh, never-prompted session is not yet tried.
 
 ## Limits
 
