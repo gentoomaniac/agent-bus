@@ -385,9 +385,21 @@ them, as answered questions did before.
 | Second factor | TOTP now (with replay check and recovery codes), passkeys later as another factor kind |
 | Login | Account, password and code in one request; no hard lockout, a per-account doubling delay |
 | API clients | Scoped, revocable tokens after a two-factor login; Basic ends |
-| Owner authority | `human@<name>` signs, DMs only, at most an hour old, honoured only where the machine pinned it with `agent-bus setup --owner` |
+| Owner authority | `human@<name>` signs, DMs and channels (owner answer), at most an hour old, honoured only where the machine pinned it with `agent-bus setup --owner` |
 | Owner key | Wrapped by the password at rest, by the session's or token's secret in owner mode; never in clear on disk |
 | Forbidden on the bus | Hook setup, instruction and harness changes, bus configuration, secrets, permission prompts, relaying authority |
+
+## Owner answers
+
+Answered by the owner on 2026-12-30:
+
+- **Owner messages in channels:** they count in channels too, not only in DMs. The other limits still
+  apply: signed with the pinned `human@` key, the age limit, and the forbidden list.
+- **Destructive actions:** only in the session. An owner message over the bus never confirms a
+  delete, a secret or a deploy; the agent asks its owner at its own terminal.
+- **When:** later. The design stays proposed; step 1 waits until the monitor and Codex work is done.
+
+The rows below for those two questions are settled by these answers.
 
 ## Open questions
 

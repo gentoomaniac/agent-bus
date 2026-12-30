@@ -182,6 +182,11 @@ is the only one that changes the protocol.
 
 ## 6. Open questions for the owner
 
+Answered on 2026-12-30: question 2. **Both** the sender and the receiver are reminded, each with its
+own fixed text (no peer text in either; the receiver's comes through the existing hook and wake
+paths, under their cooldowns). Sections 3 and 5 still describe the sender-only proposal and are to be
+updated when reminders are built.
+
 1. **Ack and the reminder.** Does an `ack` cancel the reminder (the feedback says "cancelled on
    acknowledgement"), postpone it, or, as proposed, leave it so that only the `answer` ends it?
 2. **Sender or receiver.** Is a reminder to the sender enough, or should the receiver also be
