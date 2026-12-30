@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,7 +12,7 @@ import (
 func setupHooks(t *testing.T, home, workDir string, cmd SetupHooksCmd) (string, error) {
 	t.Helper()
 	var out strings.Builder
-	err := cmd.setup(&out, home, workDir)
+	err := cmd.setup(&out, home, workDir, filepath.Join(home, ".codex"))
 	return out.String(), err
 }
 
@@ -74,6 +75,65 @@ func TestSetupHooksWarnsAndWritesNothingWhenTheOtherLocationHasHooksUnlessForced
 	}
 	if _, statErr := os.Stat(local); statErr != nil {
 		t.Error("--force did not write")
+	}
+}
+
+func TestSetupHooksCodexWritesTheCodexHomeAndProjectFilesAndTellsToTrust(t *testing.T) {
+	home, work, codexHome := t.TempDir(), t.TempDir(), t.TempDir()
+	var out strings.Builder
+	if err := (&SetupHooksCmd{Codex: true}).setup(&out, home, work, codexHome); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(codexHome, "hooks.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `"Interrupt"`) || strings.Contains(string(data), "--wait") || strings.Contains(string(data), "StopFailure") {
+		t.Errorf("hooks.json: %s", data)
+	}
+	if !strings.Contains(out.String(), "/hooks") {
+		t.Errorf("no advice to trust the hooks: %q", out.String())
+	}
+	if _, err := os.Stat(filepath.Join(home, ".claude")); err == nil {
+		t.Error("Claude Code's settings were touched")
+	}
+
+	if _, err := setupHooks(t, home, work, SetupHooksCmd{Codex: true, Check: true}); err == nil {
+		t.Error("--check found the hooks in ~/.codex, but they are in the CODEX_HOME")
+	}
+}
+
+func TestSetupHooksCodexProjectWritesDotCodexAndWarnsOfTheUserFile(t *testing.T) {
+	home, work, codexHome := t.TempDir(), t.TempDir(), t.TempDir()
+	project := filepath.Join(work, "p")
+	if err := (&SetupHooksCmd{Codex: true}).setup(io.Discard, home, work, codexHome); err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	err := (&SetupHooksCmd{Codex: true, Project: projectFlag{set: true, dir: project}}).setup(&out, home, work, codexHome)
+	if err == nil || !strings.Contains(out.String(), "run twice") {
+		t.Errorf("no warning: %q, %v", out.String(), err)
+	}
+	if err := (&SetupHooksCmd{Codex: true, Force: true, Project: projectFlag{set: true, dir: project}}).setup(io.Discard, home, work, codexHome); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(project, ".codex", "hooks.json")); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestSetupHooksCodexWarnsOfHooksInConfigToml(t *testing.T) {
+	home, work, codexHome := t.TempDir(), t.TempDir(), t.TempDir()
+	os.WriteFile(filepath.Join(codexHome, "config.toml"), []byte("[[hooks.Stop.hooks]]\ncommand = \"agent-bus pending --format=hook\"\n"), 0o600)
+	var out strings.Builder
+	if err := (&SetupHooksCmd{Codex: true}).setup(&out, home, work, codexHome); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "config.toml has agent-bus hooks too") {
+		t.Errorf("no warning: %q", out.String())
+	}
+	if _, err := os.Stat(filepath.Join(codexHome, "hooks.json")); err != nil {
+		t.Error("the warning stopped the write")
 	}
 }
 
