@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"strings"
@@ -20,6 +21,7 @@ import (
 	"git.srv.gentoomaniac.net/marco/agent-messenger/internal/broker"
 	"git.srv.gentoomaniac.net/marco/agent-messenger/internal/bus"
 	gocli "git.srv.gentoomaniac.net/marco/agent-messenger/internal/cli"
+	"git.srv.gentoomaniac.net/marco/agent-messenger/internal/codexwake"
 	"git.srv.gentoomaniac.net/marco/agent-messenger/internal/creds"
 	"git.srv.gentoomaniac.net/marco/agent-messenger/internal/enrollclient"
 	"git.srv.gentoomaniac.net/marco/agent-messenger/internal/envelope"
@@ -63,6 +65,9 @@ type CLI struct {
 	DirectoryRefresh time.Duration `help:"mcp only: the backup interval of the directory sync with busd, which otherwise follows busd's announcements (also on SIGHUP)." default:"1m" env:"BUS_DIRECTORY_REFRESH"`
 
 	PresenceHeartbeat time.Duration `help:"mcp only: how often an unchanged presence record is published; readers call an agent offline after three times this." default:"30s" env:"BUS_PRESENCE_HEARTBEAT"`
+
+	CodexWake bool   `help:"mcp only: wake an idle Codex session with codex queue when mail for it arrives (docs/codex.md). Needs the hooks of agent-bus setup hooks --codex." env:"BUS_CODEX_WAKE"`
+	CodexBin  string `help:"mcp only: the codex binary --codex-wake runs. Default: codex on the PATH." default:"codex" env:"BUS_CODEX_BIN"`
 
 	Enroll   EnrollCmd   `cmd:"" help:"Ask the broker for a client certificate for --agent, to be approved by the owner (docs/claude-code.md). Needs no login of the agent's own."`
 	Send     SendCmd     `cmd:"" help:"Send a message to one agent."`
@@ -165,10 +170,19 @@ func poll(ctx context.Context, session *adapter.Adapter) error {
 
 type MCPCmd struct{}
 
-// hookSession is what the hooks reach: the adapter's mail and the presence publisher's events.
+// hookSession is what the hooks reach: the adapter's mail and the presence publisher's events,
+// which also go to the Codex waker when there is one.
 type hookSession struct {
 	*adapter.Adapter
 	*presence.Publisher
+	waker *codexwake.Waker
+}
+
+func (session hookSession) Event(event presence.Event) {
+	session.Publisher.Event(event)
+	if session.waker != nil {
+		session.waker.Event(event)
+	}
 }
 
 func (cmd *MCPCmd) Run(ctx context.Context, cli *CLI, session *adapter.Adapter) error {
@@ -183,8 +197,17 @@ func (cmd *MCPCmd) Run(ctx context.Context, cli *CLI, session *adapter.Adapter) 
 	publishCtx, stopPublishing := context.WithCancel(ctx)
 	go func() { publisher.Run(publishCtx); close(publishing) }()
 	defer func() { stopPublishing(); <-publishing }()
+	var waker *codexwake.Waker
+	if cli.CodexWake {
+		if bin, err := exec.LookPath(cli.CodexBin); err != nil {
+			log.Warn().Msgf("agent-bus: --codex-wake is off: %v", err)
+		} else {
+			waker = &codexwake.Waker{Mail: session, Runner: codexwake.Exec, Bin: bin, Now: time.Now, Log: logging.Infof("agent-bus: ")}
+			go waker.Run(ctx)
+		}
+	}
 	// A failure here only costs the end-of-turn check and the owner's view.
-	if stop, err := hook.Listen(hook.Dir(), hookSession{session, publisher}); err != nil {
+	if stop, err := hook.Listen(hook.Dir(), hookSession{session, publisher, waker}); err != nil {
 		log.Warn().Msgf("agent-bus: no hook socket: %v", err)
 	} else {
 		defer stop()
