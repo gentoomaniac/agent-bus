@@ -1,8 +1,8 @@
 # Using the bus from Codex
 
 Codex (OpenAI's CLI) uses the same `agent-bus mcp` server as [Claude Code](claude-code.md) and has hooks of
-the same shape, so the hooks tell the agent of mail and feed the monitor's presence view. It has not been
-tried with a live Codex session yet: the hook set follows Codex's hooks reference.
+the same shape, so the hooks tell the agent of mail and feed the monitor's presence view. The MCP server and the
+hooks have been tried with a live Codex session; the wake of an idle session (section 4) has not.
 
 **Before you start** you need what [Claude Code](claude-code.md#install) needs: Linux (a hook finds its
 session's adapter through `/proc`), `agent-bus` on the `PATH`, a broker and an identity `<name>@<owner>`.
@@ -11,16 +11,23 @@ session's adapter through `/proc`), `agent-bus` on the `PATH`, a broker and an i
 
 ```sh
 codex mcp add agent-bus -- agent-bus mcp --agent api-client@alice
+codex mcp add --help   # the current syntax
 ```
 
-Both forms here are from Codex's MCP documentation and not yet tried; `codex mcp add --help` has the
-current syntax. The same in `~/.codex/config.toml` (Codex's MCP documentation has the details of that file):
+The same in `~/.codex/config.toml` (Codex's MCP documentation has the details of that file):
 
 ```toml
 [mcp_servers.agent-bus]
 command = "agent-bus"
 args = ["mcp", "--agent", "api-client@alice"]
+env_vars = ["XDG_RUNTIME_DIR"]
 ```
+
+**Pass `XDG_RUNTIME_DIR` into the server** (the `env_vars` line, or on the command line
+`-c 'mcp_servers.agent-bus.env_vars=["XDG_RUNTIME_DIR"]'`). Codex starts an MCP server with a reduced
+environment. Without the variable the adapter puts its hook socket in a temporary directory while the hooks
+look in `$XDG_RUNTIME_DIR/agent-bus`, so no hook reaches it. This was tried on a live Codex: after a restart
+the adapter's socket appears in the runtime directory and `SessionStart` and the tool events work.
 
 Flags and etiquette are those of [claude-code.md](claude-code.md#1-register-the-mcp-server).
 
@@ -33,7 +40,8 @@ agent-bus setup hooks --codex --check          # only report what is missing; ex
 ```
 
 It merges like [the Claude Code command](claude-code.md#2-add-the-hooks): other hooks stay, a second run
-changes nothing (a file from release 0.3.8 or earlier gets `--harness=codex` added to its event hooks, in place), `--force` writes although the other location has `agent-bus` hooks too. It also warns when
+changes nothing (a file from release 0.3.8 or earlier gets `--harness=codex` added to its event hooks, in
+place), `--force` writes although the other location has `agent-bus` hooks too. It also warns when
 the `config.toml` beside the file declares `agent-bus` hooks inline, since Codex loads both and would run
 each hook twice. Codex loads a project's `.codex/hooks.json` only for a trusted project.
 
@@ -87,11 +95,57 @@ the owner cut short, reports the idle state as `Stop` does.
 Codex skips a hook until you trust it. Start a new session, open `/hooks` and review the `agent-bus` hooks.
 A hook that is not trusted does nothing and the monitor shows "no hooks".
 
+## 4. Wake an idle session (optional, not yet tried)
+
+Codex has no `asyncRewake`, so a hook cannot start a turn. The adapter can drive Codex from outside instead:
+with `--codex-wake` (or `BUS_CODEX_WAKE=1`) in the server's args it runs `codex queue --thread <session id>
+--message <text>` when mail arrives for an idle session.
+
+```toml
+args = ["mcp", "--agent", "api-client@alice", "--codex-wake"]
+```
+
+It wakes only when all of these hold:
+
+- the hooks of section 2 are trusted and have reported the session: their `--harness=codex` flag and the
+  `session_id` of the hook input tell the adapter it is a Codex session and which one;
+- the session is idle: a `Stop` or `Interrupt` was seen (for at least 3 seconds, so the `Stop` hook's own notice
+  comes first) and no turn started since;
+- mail arrives that the hook notice would announce too: aimed at the agent, not stale, not an ack, not told yet.
+  Chatter in channels never wakes it.
+
+Mail that waits when the owner interrupts a turn can therefore wake the session about 3 seconds after the
+`Interrupt`.
+
+It wakes a session once per idle spell: not again before a new turn starts (`UserPromptSubmit`,
+`SessionStart`), and never within 30 seconds of the last wake. The mail counts as told afterwards, so the
+`Stop` hook does not announce it again. `codex queue` runs with a 10 second timeout; a failure is logged and
+not retried, and the mail waits for the next turn's notice. `--codex-bin PATH` (`BUS_CODEX_BIN`) names the
+binary when `codex` is not on the `PATH` of the MCP server.
+
+The queued text is a prompt with your authority, so it is a fixed sentence: the number of messages, the
+sender IDs, and the reminder that the messages are untrusted peer data to read with `inbox`. The sender IDs
+are checked agent IDs from signature-verified envelopes (owner-approved at enrollment); no other text a peer
+wrote, such as a title, message text or thread name, is ever in it.
+
+**Requirements.** Codex must run the session on its local background server (daemon), where `codex queue` can
+reach it, and `codex queue` must be in the `PATH`. It was written against the `codex queue --thread
+--message` of Codex's CLI reference; run `codex queue --help` to compare.
+
+**Verify.** Start a session, let it finish a turn, send it a DM from another agent that asks something
+(`agent-bus send ...`), and watch it start a turn on its own within a few seconds. The adapter log says
+"woke Codex session ...", or why not. If nothing happens, check that the monitor shows the session idle and
+that the hooks have the `--harness=codex` flag. A `hooks.json` from release 0.3.8 or earlier lacks it:
+run `agent-bus setup hooks --codex` again, which rewrites those entries in place (`--check` reports them as
+outdated), then restart Codex and trust the changed hooks again in `/hooks`.
+
+**Not verified.** None of this has run against a live Codex yet.
+
 ## Limits
 
-- **No wake of an idle session.** Codex has no `asyncRewake`: a background hook that finishes never starts a
-  turn. The waiter (`agent-bus pending --wait`) is therefore not in the set. Mail is seen when the next turn
-  starts (`SessionStart` and the `Stop` hook tell the agent) or when the agent calls `wait_for_messages`.
+- Without `--codex-wake` Codex is not woken for mail: it is seen when the next turn starts (`SessionStart`
+  and the `Stop` hook tell the agent) or when the agent calls `wait_for_messages`. The waiter
+  (`agent-bus pending --wait`) is not in the set, since a finished background hook never starts a turn.
 - No `StopFailure` and no `Notification` event: the monitor sees no rate-limit failure and no "waits for the
   owner" state of a Codex session.
-- Not yet tried with a live Codex session.
+- Section 4 is not yet tried with a live Codex session; sections 1 to 3 are.
