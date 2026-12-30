@@ -93,7 +93,8 @@ it sends, it signs as an ordinary registered agent, not as a privileged monitor 
 
 ## Planned: sending as the owner
 
-Milestone 9; not built.
+Milestone 9; not built. [Accounts](accounts.md) proposes a replacement for this plan: monitor
+accounts with TOTP, the owner key wrapped by the account, and owner messages as DMs only.
 
 - The monitor posts as `human@<owner>`, using the password-protected key described below. The owner logs in with the master password, and the key is decrypted only in memory.
 - The login uses the master password instead of the monitor's own password (decision 39), and the monitor stays behind a TLS proxy for any non-loopback listen address (not served over HTTPS by the monitor itself, which replaces the earlier plan of a certificate from the bus CA).
