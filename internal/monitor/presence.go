@@ -24,6 +24,8 @@ type Presence struct {
 	Version       string            `json:"version,omitempty"`
 	NoHooks       bool              `json:"no_hooks,omitempty"`
 	Wake          *presence.Wake    `json:"wake,omitempty"`
+	Waiting       *Waiting          `json:"waiting,omitempty"`
+	LastContact   *LastContact      `json:"last_contact,omitempty"`
 }
 
 // ownState is the state of the monitor's own identity: it publishes no presence, and is there as
@@ -37,6 +39,7 @@ func (monitor *Monitor) presenceOf(agent string, record presence.Record, now tim
 	}
 	state := record.StateAt(now, monitor.offlineAfter())
 	view := Presence{Agent: agent, State: state, Since: record.Since, Pending: record.Pending, Recent: record.Recent}
+	view.Waiting, view.LastContact = monitor.waitingSummary(agent, now), monitor.lastContact(agent, record.Updated)
 	if state == presence.Offline {
 		if record.State != presence.Offline {
 			view.Since = record.Updated // the last heartbeat is the last time it was seen

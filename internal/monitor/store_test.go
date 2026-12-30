@@ -125,17 +125,19 @@ func TestAnUnusableFileIsRebuiltFromTheStream(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	otherSchema := func(t *testing.T, path string) {
-		db, err := sql.Open("sqlite", path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer db.Close()
-		if _, err := db.Exec(`UPDATE meta SET value = '0' WHERE key = 'schema'`); err != nil {
-			t.Fatal(err)
+	schema := func(version string) func(*testing.T, string) {
+		return func(t *testing.T, path string) {
+			db, err := sql.Open("sqlite", path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer db.Close()
+			if _, err := db.Exec(`UPDATE meta SET value = ? WHERE key = 'schema'`, version); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
-	for name, damage := range map[string]func(*testing.T, string){"garbage": garbage, "another schema": otherSchema} {
+	for name, damage := range map[string]func(*testing.T, string){"garbage": garbage, "an unknown schema": schema("0"), "the schema before reply_to": schema("2")} {
 		t.Run(name, func(t *testing.T) {
 			alice := newTestAgent("api-client@alice")
 			fake := newFakeBus(t, alice)

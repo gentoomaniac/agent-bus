@@ -4,7 +4,7 @@
 
 | Part | Status |
 |---|---|
-| Index in memory, bodies read from the stream on demand, retention followed | **built** (phase A, steps 1 to 5): 235 bytes of heap per message, from 3166 |
+| Index in memory, bodies read from the stream on demand, retention followed | **built** (phase A, steps 1 to 5): 264 bytes of heap per message (235 before `reply_to`), from 3166 |
 | Backward paging (`before`), server-side unread counts, infinite scroll in both clients | **built** (phase A, steps 4, 6 and 9) |
 | The state file `monitor-web/index.sqlite`: restarts read only the stream's tail | **built** (phase B, step 7): 0.6 s to load 200 000 messages, from 24 s to read them |
 | Search on a SQLite FTS index behind the same endpoint | **built** (phase B, step 8): 3 ms for a common word on 200 000 messages, from 91 ms and more |
@@ -128,8 +128,9 @@ table, read when a message is shown), `raw` (read from the stream).
 
 The spike, over the same 200 000 messages: **192 bytes per message, 36 MiB** (row 72 bytes, the
 rest is the by-id map, the per-channel position lists and the interning tables), against 2100
-bytes before. Phase A as built has a 56-byte row and measures 235 bytes of heap per message in the
-monitor (`TestHeapPerMessage`, every message in a thread of its own). A by-id lookup in the map takes 86 ns. At the 1 GiB limit (about a million messages) that
+bytes before. Phase A as built had a 56-byte row and measured 235 bytes of heap per message; with
+`reply_to` (schema 3) the row is 72 bytes and the monitor measures 264 (`TestHeapPerMessage`, every
+message in a thread of its own). A by-id lookup in the map takes 86 ns. At the 1 GiB limit (about a million messages) that
 is about 190 MiB. The figure is an upper bound: the spike gave every message its own thread, so
 the thread table is larger than in real traffic.
 
@@ -287,7 +288,19 @@ If the file is missing, has another `meta.schema` version, or fails `PRAGMA quic
 monitor starts with an empty index and does one full pass from `FirstSeq` (16 s per 200 000
 messages, FTS filling in step). Channels and live messages work during the pass with what has been
 read; search answers `503 indexing` with a progress figure until the pass ends. A schema change in
-a release is a rebuild, not a migration.
+a release is a rebuild, not a migration: schema 3 added `message.reply_to`, and a file of schema 2
+is thrown away and read again from the stream.
+
+### Derived per-agent state
+
+The "waiting on" view and "last contact" ([pending mail](pending-and-reminders.md)) are derived from
+the rows, in memory, never stored: `reply_to` is in the row and the file, the rest is rebuilt as
+rows load. Per agent the index keeps the IDs of the response-bearing messages that name it
+(16 bytes each; the list sheds answered and removed ones whenever it is read, so it holds the open
+requests), per (message, replying agent) the strongest verified `ack` or `answer` (one small entry
+per reply, deleted with the reply's row), and per agent the time of its newest verified message.
+Nothing scans a channel: a read of an agent's waiting list costs its open requests. Titles are not
+kept: the list a client opens (20 items at most) reads them through the body cache.
 
 ## Migration and rollout
 

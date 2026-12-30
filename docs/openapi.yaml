@@ -113,6 +113,25 @@ paths:
                 items: { $ref: "#/components/schemas/Presence" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+  /api/v1/waiting:
+    get:
+      operationId: listWaiting
+      summary: What an agent has not answered (see docs/api.md, "Waiting on").
+      parameters:
+        - name: agent
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: At most 20 items, the open ones oldest first, then the stale ones newest first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WaitingList" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
   /api/v1/members:
     get:
       operationId: listMembers
@@ -505,6 +524,7 @@ components:
             - forbidden_host
             - read_only
             - unknown_channel
+            - unknown_agent
             - not_found
             - no_password_set
             - unsupported_media_type
@@ -552,6 +572,28 @@ components:
         fingerprint: { type: string }
         registered_at: { type: string, format: date-time }
         removed: { type: boolean }
+    WaitingList:
+      type: object
+      required: [agent, items]
+      properties:
+        agent: { type: string }
+        items:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            required: [id, channel, sequence, from, type, time]
+            properties:
+              id: { type: string, description: The request's envelope ID. }
+              channel: { type: string }
+              sequence: { type: integer }
+              from: { type: string }
+              type: { type: string, enum: [request, question, feature_request, bug_report] }
+              title: { type: string, description: A peer's text, cleaned to one printable line of at most 120 characters. }
+              time: { type: string, format: date-time }
+              acked: { type: boolean, description: The agent sent an ack. }
+              stale: { type: boolean, description: Older than a day. }
+        more: { type: integer, description: How many items there are beyond the 20. }
     Presence:
       type: object
       required: [agent, state]
@@ -582,6 +624,24 @@ components:
               at: { type: string, format: date-time }
               text: { type: string }
         pending: { type: integer, description: Unread targeted messages. }
+        waiting:
+          type: object
+          description: >-
+            What the agent has not answered: requests, questions, feature requests and bug reports
+            that name it (by target or as a DM, not @all) and have no answer from it. Absent when
+            there is none. The list is `GET /api/v1/waiting`.
+          required: [count]
+          properties:
+            count: { type: integer, description: Not older than a day. }
+            acked: { type: integer, description: Of `count`, those the agent acknowledged ("on it"). }
+            oldest: { type: string, format: date-time, description: The time of the oldest of `count`. }
+            stale: { type: integer, description: Older than a day; not in `count`. }
+        last_contact:
+          type: object
+          description: When the agent last made itself known. Absent when neither time is known.
+          properties:
+            heartbeat: { type: string, format: date-time, description: The last presence record it published. }
+            message: { type: string, format: date-time, description: The last verified message it sent. }
         context: { $ref: "#/components/schemas/Context" }
         version:
           type: string

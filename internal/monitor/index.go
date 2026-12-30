@@ -12,13 +12,14 @@ import (
 // (docs/design/lazy-monitor.md): where it is, who sent it, to whom, when and with what
 // verification. Bodies are read from the stream when a client asks for them.
 
-// row is one message of the index, 56 bytes; with the by-id map and the name table a message costs
-// about 235 bytes of heap (TestHeapPerMessage). Strings are interned: the ID of one is a number into
+// row is one message of the index, 72 bytes; with the by-id map and the name table a message costs
+// about 250 bytes of heap (TestHeapPerMessage). Strings are interned: the ID of one is a number into
 // the index's name table.
 type row struct {
 	sequence  uint64
 	time      int64    // Unix nanoseconds; zero for a record that is no envelope
 	id        [16]byte // the ULID's bits; zero for a record that is no envelope
+	replyTo   [16]byte // the ULID's bits of the message it answers; zero for none
 	thread    uint32
 	from      uint32
 	to        uint32
@@ -41,6 +42,11 @@ type index struct {
 	names    names
 	channels map[string][]row // by channel ID, ordered by sequence
 	byID     map[[16]byte]position
+
+	// What "waiting on" is derived from (waiting.go); only verified messages feed them.
+	replies  map[replyKey]uint8    // the strongest reply (replyAck, replyAnswer) one agent sent to one message
+	asked    map[uint32][][16]byte // by agent: the IDs of the response-bearing messages that name it, answered ones until the next look
+	lastSent map[uint32]int64      // by agent: the newest time of a verified message it sent
 }
 
 // position finds a row by its channel and sequence, which do not change when later messages are
@@ -51,7 +57,10 @@ type position struct {
 }
 
 func newIndex() *index {
-	return &index{names: newNames(), channels: map[string][]row{}, byID: map[[16]byte]position{}}
+	return &index{
+		names: newNames(), channels: map[string][]row{}, byID: map[[16]byte]position{},
+		replies: map[replyKey]uint8{}, asked: map[uint32][][16]byte{}, lastSent: map[uint32]int64{},
+	}
 }
 
 // add inserts the message in its channel's order. It says false for one that is there already.
@@ -77,7 +86,11 @@ func (index *index) add(message Message) bool {
 		entry.id = id
 		index.byID[id] = position{message.Channel, message.Sequence}
 	}
+	if message.ReplyTo != nil {
+		entry.replyTo, _ = envelope.ParseID(*message.ReplyTo)
+	}
 	index.channels[message.Channel] = slices.Insert(rows, at, entry)
+	index.track(entry)
 	return true
 }
 
@@ -149,10 +162,14 @@ func (index *index) dropBelow(first uint64) (dropped int) {
 	return dropped
 }
 
-// forget removes what a row has outside its channel's list: its ID.
+// forget removes what a row has outside its channel's list: its ID and its reply. The ask lists
+// shed what is gone when they are read.
 func (index *index) forget(entry row) {
 	if entry.id != [16]byte{} {
 		delete(index.byID, entry.id)
+	}
+	if code := index.replyCode(entry); code != 0 {
+		delete(index.replies, replyKey{entry.replyTo, entry.from})
 	}
 }
 
@@ -196,8 +213,8 @@ func (index *index) lookup(id string) (position, bool) {
 	return at, known
 }
 
-// describeAll returns the messages as far as the index knows them: everything but the body, the
-// ID each replies to and the reason it is not verified.
+// describeAll returns the messages as far as the index knows them: everything but the body and the
+// reason it is not verified.
 func (index *index) describeAll(channel string, rows []row) []Message {
 	messages := make([]Message, len(rows))
 	for i, entry := range rows {
@@ -217,6 +234,10 @@ func (index *index) describe(channel string, entry row) Message {
 	}
 	if entry.id != [16]byte{} {
 		message.ID = envelope.FormatID(entry.id)
+	}
+	if entry.replyTo != [16]byte{} {
+		replyTo := envelope.FormatID(entry.replyTo)
+		message.ReplyTo = &replyTo
 	}
 	return message
 }

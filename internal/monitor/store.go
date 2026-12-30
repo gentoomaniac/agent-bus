@@ -27,7 +27,7 @@ import (
 const (
 	// storeSchema is bumped by a release that changes the tables below; the file is then rebuilt,
 	// not migrated.
-	storeSchema = "2"
+	storeSchema = "3"
 	// storeBatchRows and storeBatchInterval bound how long a message waits in memory before it is
 	// written: a batch is one transaction.
 	storeBatchRows     = 1000
@@ -47,7 +47,7 @@ const (
 const storeTables = `
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
 CREATE TABLE message (
-  seq INTEGER PRIMARY KEY, channel TEXT NOT NULL, id BLOB, thread TEXT NOT NULL, from_agent TEXT NOT NULL,
+  seq INTEGER PRIMARY KEY, channel TEXT NOT NULL, id BLOB, reply_to BLOB, thread TEXT NOT NULL, from_agent TEXT NOT NULL,
   to_name TEXT NOT NULL, targets TEXT NOT NULL, ts INTEGER NOT NULL, type TEXT NOT NULL, status TEXT NOT NULL,
   reason TEXT NOT NULL
 ) WITHOUT ROWID;
@@ -165,7 +165,7 @@ func (s *store) prepare() (*index, error) {
 // load builds the index from the stored rows and reads the cursors.
 func (s *store) load() (*index, error) {
 	loaded := newIndex()
-	rows, err := s.read.Query(`SELECT seq, channel, id, thread, from_agent, to_name, targets, ts, type, status FROM message ORDER BY seq`)
+	rows, err := s.read.Query(`SELECT seq, channel, id, reply_to, thread, from_agent, to_name, targets, ts, type, status FROM message ORDER BY seq`)
 	if err != nil {
 		return nil, err
 	}
@@ -173,11 +173,11 @@ func (s *store) load() (*index, error) {
 	for rows.Next() {
 		var (
 			message         Message
-			id              []byte
+			id, replyTo     []byte
 			targets, status string
 			nanos           int64
 		)
-		err := rows.Scan(&message.Sequence, &message.Channel, &id, &message.Thread, &message.From, &message.To, &targets, &nanos, &message.Type, &status)
+		err := rows.Scan(&message.Sequence, &message.Channel, &id, &replyTo, &message.Thread, &message.From, &message.To, &targets, &nanos, &message.Type, &status)
 		if err != nil {
 			return nil, err
 		}
@@ -187,6 +187,10 @@ func (s *store) load() (*index, error) {
 		}
 		if len(id) == 16 {
 			message.ID = envelope.FormatID([16]byte(id))
+		}
+		if len(replyTo) == 16 {
+			reply := envelope.FormatID([16]byte(replyTo))
+			message.ReplyTo = &reply
 		}
 		if targets != "" {
 			if err := json.Unmarshal([]byte(targets), &message.Targets); err != nil {
@@ -299,7 +303,7 @@ func (s *store) writeBatch(messages []Message, cursors map[string]uint64) error 
 		return err
 	}
 	defer tx.Rollback()
-	insert, err := tx.Prepare(`INSERT OR REPLACE INTO message VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+	insert, err := tx.Prepare(`INSERT OR REPLACE INTO message VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
 	if err != nil {
 		return err
 	}
@@ -314,6 +318,12 @@ func (s *store) writeBatch(messages []Message, cursors map[string]uint64) error 
 		if raw, ok := envelope.ParseID(message.ID); ok {
 			id = raw[:]
 		}
+		var replyTo []byte
+		if message.ReplyTo != nil {
+			if raw, ok := envelope.ParseID(*message.ReplyTo); ok {
+				replyTo = raw[:]
+			}
+		}
 		var targets string
 		if len(message.Targets) > 0 {
 			encoded, _ := json.Marshal(message.Targets)
@@ -323,7 +333,7 @@ func (s *store) writeBatch(messages []Message, cursors map[string]uint64) error 
 		if !message.Time.IsZero() {
 			nanos = message.Time.UnixNano()
 		}
-		_, err := insert.Exec(message.Sequence, message.Channel, id, message.Thread, message.From, message.To, targets, nanos,
+		_, err := insert.Exec(message.Sequence, message.Channel, id, replyTo, message.Thread, message.From, message.To, targets, nanos,
 			message.Type, string(message.Status), message.Reason)
 		if err != nil {
 			return err

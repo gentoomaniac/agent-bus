@@ -82,6 +82,7 @@ func (monitor *Monitor) handler(access Access, now func() time.Time) (http.Handl
 	mux.HandleFunc("GET /api/v1/channels", read(func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, monitor.Channels()) }))
 	mux.HandleFunc("GET /api/v1/agents", read(func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, monitor.Agents()) }))
 	mux.HandleFunc("GET /api/v1/presence", read(func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, monitor.Presences()) }))
+	mux.HandleFunc("GET /api/v1/waiting", read(monitor.serveWaiting))
 	mux.HandleFunc("GET /api/v1/members", read(monitor.serveMembers))
 	mux.HandleFunc("GET /api/v1/messages", read(monitor.serveMessages))
 	mux.HandleFunc("GET /api/v1/messages/by-id", read(monitor.serveMessageByID))
@@ -152,6 +153,20 @@ func (monitor *Monitor) serveMembers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, members)
+}
+
+// serveWaiting answers ?agent=<id> with what the agent has not answered.
+func (monitor *Monitor) serveWaiting(w http.ResponseWriter, r *http.Request) {
+	list, err := monitor.WaitingOn(r.Context(), r.URL.Query().Get("agent"))
+	if errors.Is(err, ErrUnknownAgent) {
+		writeError(w, http.StatusNotFound, "unknown_agent", err.Error())
+		return
+	}
+	if err != nil {
+		writeReadError(w, err)
+		return
+	}
+	writeJSON(w, list)
 }
 
 // serveMessages pages by sequence. ?channel=<id>&after=<sequence>&limit=<n> goes forward: for the

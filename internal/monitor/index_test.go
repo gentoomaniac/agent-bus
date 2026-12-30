@@ -25,6 +25,10 @@ func sampleMessages() []Message {
 		if sequence%4 == 0 {
 			message.Targets = []string{"b@y", "c@z"}
 		}
+		if sequence%5 == 0 {
+			reply := envelope.NewID(moment)
+			message.ReplyTo = &reply
+		}
 		messages = append(messages, message)
 	}
 	messages = append(messages, Message{Sequence: 61, Channel: "general", Status: Rejected, Reason: "not json"})
@@ -50,14 +54,17 @@ func TestIndexDescribesTheMessagesItWasGiven(t *testing.T) {
 			t.Fatalf("%s: %d rows for %d messages", channel, len(described), len(messages))
 		}
 		for i, message := range messages {
-			// The index keeps no body, no reply and no reason.
+			// The index keeps no body and no reason.
 			want := message
-			want.Title, want.Text, want.Refs, want.ReplyTo, want.Reason = "", "", nil, nil, ""
+			want.Title, want.Text, want.Refs, want.Reason = "", "", nil, ""
 			got := described[i]
 			if !got.Time.Equal(want.Time) {
 				t.Errorf("%s #%d: time %v, want %v", channel, message.Sequence, got.Time, want.Time)
 			}
-			got.Time, want.Time = time.Time{}, time.Time{}
+			if (got.ReplyTo == nil) != (want.ReplyTo == nil) || got.ReplyTo != nil && *got.ReplyTo != *want.ReplyTo {
+				t.Errorf("%s #%d: replies to %v, want %v", channel, message.Sequence, got.ReplyTo, want.ReplyTo)
+			}
+			got.Time, want.Time, got.ReplyTo, want.ReplyTo = time.Time{}, time.Time{}, nil, nil
 			if fmt.Sprint(got) != fmt.Sprint(want) {
 				t.Errorf("%s #%d: described as %+v, want %+v", channel, message.Sequence, got, want)
 			}
