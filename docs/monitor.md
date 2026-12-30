@@ -45,7 +45,8 @@ docker compose -f deploy/docker-compose.yaml --profile monitor up -d
 
 Register `BUS_AGENT` and set the password before `monitor-init`: it copies into the monitor's
 folder the CA certificate, the monitor's logins, the web password, the directory snapshot and the
-key of `BUS_AGENT`, and stops when the key is not there. Agents registered or enrolled later show up by themselves
+key of `BUS_AGENT`, and stops when the key is not there. Agents registered or enrolled later show up by themselves,
+and can be sent to: a send to an agent the copied directory lacks syncs it from busd first, at most once per 5 s
 ([limits](#limits-of-the-mvp)). Run it again, and restart the monitor, only after a password
 change, a new key of `BUS_AGENT` or a new CA.
 

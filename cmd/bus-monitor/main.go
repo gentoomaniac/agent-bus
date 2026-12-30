@@ -216,14 +216,22 @@ func (cli *CLI) openSender(caCert string, caPEM []byte) (sender monitor.Sender, 
 	if err != nil {
 		return nil, "", closeSender, err
 	}
-	session, err := adapter.Open(adapter.Config{
-		AgentID: cli.Agent, Dir: dir, Transport: transport, Directory: trust.DirectoryPath(cli.ConfigDir), ChannelLink: transport, CACert: caPEM,
-	})
+	session, err := adapter.Open(senderConfig(cli.Agent, dir, cli.ConfigDir, transport, caPEM))
 	if err != nil {
 		transport.Close()
 		return nil, "", closeSender, err
 	}
 	return session, "", func() { session.Close(); transport.Close() }, nil
+}
+
+// senderConfig is the adapter of the sending identity. Its DirectoryLink keeps the directory
+// snapshot that monitor-init copied in sync with busd: without it, an agent enrolled after
+// monitor-init could not be sent to ("it has no entry in the directory").
+func senderConfig(agentID, dir, configDir string, transport *broker.Transport, caPEM []byte) adapter.Config {
+	return adapter.Config{
+		AgentID: agentID, Dir: dir, Transport: transport, Directory: trust.DirectoryPath(configDir),
+		DirectoryLink: transport, ChannelLink: transport, CACert: caPEM,
+	}
 }
 
 func main() {
