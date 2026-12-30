@@ -385,6 +385,7 @@
     /* Tap targets of 44px, and 16px inputs so iOS does not zoom in on focus. */
     button:not(.tag, .raw-button, .reply-to), select, input:not([type=checkbox], [type=radio], [type=color]), li.item, li.member, .choices label, .swatch { min-height: 44px; }
     select, input, textarea { font-size: max(16px, var(--font)); }
+    li.show-all button { min-height: 44px; display: flex; align-items: center; }
     button.section, button.group-fold, button.add, button.star, button.bell { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
     button.section, button.group-fold { justify-content: flex-start; }
     li.item > .label { flex: 1 1 auto; }
@@ -553,6 +554,12 @@
       <div class="choices" role="radiogroup" aria-label="Density">
         <label><input type="radio" name="density" data-setting="density" value="comfortable">Comfortable</label>
         <label><input type="radio" name="density" data-setting="density" value="compact">Compact</label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Agents</legend>
+      <div class="choices">
+        <label><input type="checkbox" data-setting="showOffline">Show offline agents</label>
       </div>
     </fieldset>
     <fieldset>
@@ -920,7 +927,7 @@ const RULES = {
   custom: isCustomTheme,
   density: isChoice("comfortable", "compact"),
   timestamps: isFlag, timeFormat: isChoice("absolute", "relative"),
-  badge: isFlag, sequence: isFlag, grouping: isFlag, avatars: isFlag,
+  badge: isFlag, sequence: isFlag, grouping: isFlag, avatars: isFlag, showOffline: isFlag,
   fontSize: isChoice("small", "medium", "large"),
   names: isChoice("truncate", "wrap"),
   notifications: isFlag, notifyScope: isChoice("targetedAndSubscribed", "subscribedOnly"),
@@ -928,7 +935,7 @@ const RULES = {
 const { label: _label, ...AUBERGINE } = THEMES.aubergine;
 const DEFAULTS = {
   theme: "system", custom: AUBERGINE, density: "comfortable",
-  timestamps: true, timeFormat: "absolute", badge: true, sequence: true, grouping: false, avatars: false,
+  timestamps: true, timeFormat: "absolute", badge: true, sequence: true, grouping: false, avatars: false, showOffline: false,
   fontSize: "medium", names: "truncate",
   notifications: true, notifyScope: "targetedAndSubscribed",
 };
@@ -1116,6 +1123,7 @@ function changeSettings(change) {
   if (!settings.notifications) clearNotified();
   refreshTimes();
   if (state.selected) renderMessages(false);
+  renderSidebar();
 }
 
 function note(text) {
@@ -1880,9 +1888,18 @@ function renderSidebar() {
   renderAgentConversations(directs.filter((channel) => !isOwnDirect(channel)));
   // The monitor's own identity is us: listing it says nothing.
   const agents = state.agents.filter((a) => a.id !== state.status.agent);
-  const groups = groupBy(agents.sort((a, b) => byOwner(a.id, b.id)), (agent) => ownerOf(agent.id));
-  $("agents").replaceChildren(...(agents.length ? groups.map(({ key, items }) => ownerGroup("agents@" + key, key || "(no owner)", items, agentItem, () => false))
-    : [el("li", { class: "empty" }, "no agents registered")]));
+  const byId = new Map(agents.map((agent) => [agent.id, agent]));
+  const shown = visibleAgents([...byId.keys()], settings.showOffline);
+  const groups = groupBy(shown.map((id) => byId.get(id)), (agent) => ownerOf(agent.id));
+  const offlineCount = agents.filter((agent) => isOffline(agent.id)).length;
+  const toggle = offlineCount ? [el("li", { class: "show-all" }, el("button", { type: "button", onclick: () => {
+    changeSettings({ showOffline: !settings.showOffline });
+    // The list was rebuilt: keep the keyboard on the button that moved.
+    document.querySelector("#agents li.show-all button")?.focus();
+  } }, settings.showOffline ? "Hide offline" : `Show ${offlineCount} offline`))] : [];
+  const empty = agents.length ? (shown.length ? [] : ["no agents online"]) : ["no agents registered"];
+  $("agents").replaceChildren(...groups.map(({ key, items }) => ownerGroup("agents@" + key, key || "(no owner)", items, agentItem, () => false)),
+    ...empty.map((text) => el("li", { class: "empty" }, text)), ...toggle);
   $("agents").hidden = syncSection("agents");
   renderDetail();
 }
@@ -1999,7 +2016,7 @@ $("channel-form").addEventListener("submit", async (event) => {
 function renderDirectPicker() {
   const needle = $("direct-filter").value.trim().toLowerCase();
   const candidates = state.agents.filter((agent) => !agent.removed && agent.id !== state.status.agent && agent.id.toLowerCase().includes(needle))
-    .map((agent) => agent.id).sort(byOwner);
+    .map((agent) => agent.id).sort((a, b) => Number(isOffline(a)) - Number(isOffline(b)) || byOwner(a, b));
   $("direct-agents").replaceChildren(...(candidates.length
     ? candidates.map((id) => el("li", {}, el("button", { type: "button", onclick: () => pickDirect(id) },
       el("span", { class: "dot " + stateClass(presenceOf(id).state) }), el("span", { class: "cut" }, displayName(id, state.ambiguous)), el("span", { class: "muted cut" }, id))))
@@ -2206,6 +2223,18 @@ function channelNameProblem(name) {
 function splitId(agentId) {
   const at = agentId.lastIndexOf("@");
   return at < 0 ? { name: agentId, owner: "" } : { name: agentId.slice(0, at), owner: agentId.slice(at + 1) };
+}
+
+// An agent without a live session; one with no presence record counts as offline too.
+const isOffline = (agentId) => presenceOf(agentId).state === "offline";
+
+// Mirrors vscode/src/agentList.ts: the agents the Agents list shows, ordered by owner, then online
+// before offline, then by name (not by state, so a row does not jump when its agent goes from
+// working to idle).
+function visibleAgents(ids, showOffline) {
+  const rank = (id) => Number(isOffline(id));
+  const sorted = [...ids].sort((a, b) => ownerOf(a).localeCompare(ownerOf(b)) || rank(a) - rank(b) || shortName(a).localeCompare(shortName(b)));
+  return showOffline ? sorted : sorted.filter((id) => !isOffline(id));
 }
 
 // The part before the "@", shown under its owner's group; the full ID is in the tooltip.
