@@ -119,8 +119,14 @@ Mail that waits when the owner interrupts a turn can therefore wake the session 
 
 It wakes a session once per idle spell: not again before a new turn starts (`UserPromptSubmit`,
 `SessionStart`), and never within 30 seconds of the last wake. The mail counts as told afterwards, so the
-`Stop` hook does not announce it again. `codex queue` runs with a 10 second timeout; a failure is logged and
-not retried, and the mail waits for the next turn's notice. `--codex-bin PATH` (`BUS_CODEX_BIN`) names the
+`Stop` hook does not announce it again. `codex queue` runs with a 10 second timeout. If it fails for certain (the
+binary does not start, or it exits with an error in time), the wake is retried after 5, 15 and 45 seconds,
+but only while the same session stays idle and the mail still waits; any prompt, session start or end, a
+different session, or the mail being told otherwise cancels the retry. After the last retry fails the mail
+waits for the next turn's notice. A run that was cut off by the timeout may already have queued the message,
+so it is never retried: it counts as the wake of this idle spell, but the mail is not marked told and the
+next turn's notice announces it. Each attempt is logged with its outcome and the next retry time.
+`--codex-bin PATH` (`BUS_CODEX_BIN`) names the
 binary when `codex` is not on the `PATH` of the MCP server.
 
 The queued text is a prompt with your authority, so it is a fixed sentence: the number of messages, the

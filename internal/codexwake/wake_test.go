@@ -3,6 +3,7 @@ package codexwake
 import (
 	"context"
 	"errors"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -32,6 +33,7 @@ type fixture struct {
 	now   time.Time
 	runs  [][]string // the args of each codex run
 	err   error      // the runner's result
+	errs  []error    // results for the first runs, before err
 	logs  []string
 }
 
@@ -42,6 +44,9 @@ func newFixture() *fixture {
 		Log: func(format string, args ...any) { f.logs = append(f.logs, format) },
 		Runner: func(ctx context.Context, name string, args ...string) ([]byte, error) {
 			f.runs = append(f.runs, append([]string{name}, args...))
+			if len(f.errs) >= len(f.runs) {
+				return []byte("output"), f.errs[len(f.runs)-1]
+			}
 			return []byte("output"), f.err
 		},
 	}
@@ -163,17 +168,174 @@ func TestWakesAreAtLeastMinGapApart(t *testing.T) {
 	}
 }
 
-func TestAFailedRunIsLoggedLeavesTheMailUntoldAndIsNotRetried(t *testing.T) {
+// afterBackoff moves the clock to the due time of the first retry, the second and so on.
+func (f *fixture) afterBackoff(retry int) {
+	f.now = f.now.Add(retryBackoff[retry])
+}
+
+func TestATransientFailureIsRetriedAndTheSuccessMarksTheMailToldOnce(t *testing.T) {
+	f := newFixture()
+	f.errs = []error{errors.New("exit status 1")}
+	f.mail.fresh = []adapter.Message{mail("m1", "bob@alice")}
+	f.idle()
+	f.waker.Step(context.Background())
+	f.waker.Step(context.Background()) // still backing off
+	if len(f.runs) != 1 || len(f.mail.marked) != 0 {
+		t.Fatalf("runs %d, marked %v", len(f.runs), f.mail.marked)
+	}
+	f.afterBackoff(0)
+	f.waker.Step(context.Background())
+	f.waker.Step(context.Background())
+	f.now = f.now.Add(time.Hour)
+	f.waker.Step(context.Background())
+
+	if len(f.runs) != 2 || strings.Join(f.mail.marked, ",") != "m1" || len(f.logs) != 2 {
+		t.Errorf("runs %d, marked %v, logs %v", len(f.runs), f.mail.marked, f.logs)
+	}
+}
+
+func TestAPromptDuringTheBackoffCancelsTheRetry(t *testing.T) {
+	for _, kind := range []string{presence.EventPrompt, presence.EventSessionStart, presence.EventSessionEnd} {
+		f := newFixture()
+		f.err = errors.New("exit status 1")
+		f.mail.fresh = []adapter.Message{mail("m1", "bob@alice")}
+		f.idle()
+		f.waker.Step(context.Background())
+		f.event(kind)
+		f.now = f.now.Add(time.Hour)
+		f.waker.Step(context.Background())
+		if len(f.runs) != 1 || f.waker.failures != 0 {
+			t.Errorf("%s: retried: %v, pending retry: %d", kind, f.runs, f.waker.failures)
+		}
+	}
+}
+
+func TestASessionChangeDuringTheBackoffCancelsTheRetry(t *testing.T) {
 	f := newFixture()
 	f.err = errors.New("exit status 1")
 	f.mail.fresh = []adapter.Message{mail("m1", "bob@alice")}
 	f.idle()
 	f.waker.Step(context.Background())
+	f.waker.Event(presence.Event{Kind: presence.EventStop, Harness: "codex", Session: "other-session"})
 	f.now = f.now.Add(time.Hour)
 	f.waker.Step(context.Background())
+	// The other session is a new idle spell: one wake for it, addressed to it, not a retry.
+	if len(f.runs) != 2 || f.runs[1][3] != "other-session" || f.waker.failures != 1 {
+		t.Errorf("runs = %v, failures of the new wake: %d, want 1", f.runs, f.waker.failures)
+	}
+}
 
-	if len(f.runs) != 1 || len(f.logs) != 1 || len(f.mail.marked) != 0 {
-		t.Errorf("runs %d, logs %v, marked %v", len(f.runs), f.logs, f.mail.marked)
+func TestAPromptWhileTheFailingRunIsStillRunningSchedulesNoRetry(t *testing.T) {
+	f := newFixture()
+	f.err = errors.New("exit status 1")
+	f.mail.fresh = []adapter.Message{mail("m1", "bob@alice")}
+	run := f.waker.Runner
+	f.waker.Runner = func(ctx context.Context, name string, args ...string) ([]byte, error) {
+		f.event(presence.EventPrompt)
+		return run(ctx, name, args...)
+	}
+	f.idle()
+	f.waker.Step(context.Background())
+	if f.waker.failures != 0 {
+		t.Fatalf("a retry is pending after the prompt")
+	}
+	f.idle()
+	f.now = f.now.Add(time.Hour)
+	f.waker.Step(context.Background())
+	if len(f.runs) != 2 {
+		t.Errorf("runs = %d, want the second from the new idle spell only", len(f.runs))
+	}
+}
+
+func TestACutOffRunIsNotRetriedAndLeavesTheMailUntold(t *testing.T) {
+	f := newFixture()
+	ctx, cancel := context.WithCancel(context.Background())
+	f.waker.Runner = func(runCtx context.Context, name string, args ...string) ([]byte, error) {
+		f.runs = append(f.runs, nil)
+		cancel() // the command was started, then killed
+		return nil, errors.New("signal: killed")
+	}
+	f.mail.fresh = []adapter.Message{mail("m1", "bob@alice")}
+	f.idle()
+	f.waker.Step(ctx)
+	f.now = f.now.Add(time.Hour)
+	f.waker.Step(context.Background())
+	if len(f.runs) != 1 || len(f.mail.marked) != 0 {
+		t.Errorf("runs %d, marked %v", len(f.runs), f.mail.marked)
+	}
+}
+
+func TestARunThatExitedButHeldThePipeCountsAsAWake(t *testing.T) {
+	f := newFixture()
+	f.err = exec.ErrWaitDelay
+	f.mail.fresh = []adapter.Message{mail("m1", "bob@alice")}
+	f.idle()
+	f.waker.Step(context.Background())
+	f.now = f.now.Add(time.Hour)
+	f.waker.Step(context.Background())
+	if len(f.runs) != 1 || len(f.mail.marked) != 1 {
+		t.Errorf("runs %d, marked %v; want one run and the mail told", len(f.runs), f.mail.marked)
+	}
+}
+
+func TestRetriesAreBoundedUntilTheNextTurn(t *testing.T) {
+	f := newFixture()
+	f.err = errors.New("exit status 1")
+	f.mail.fresh = []adapter.Message{mail("m1", "bob@alice")}
+	f.idle()
+	for retry := range retryBackoff {
+		f.waker.Step(context.Background())
+		f.afterBackoff(retry)
+	}
+	f.waker.Step(context.Background())
+	f.now = f.now.Add(time.Hour)
+	f.waker.Step(context.Background())
+	if want := 1 + len(retryBackoff); len(f.runs) != want || len(f.mail.marked) != 0 || len(f.logs) != want {
+		t.Fatalf("runs %d, want %d; marked %v; logs %v", len(f.runs), want, f.mail.marked, f.logs)
+	}
+
+	f.event(presence.EventPrompt)
+	f.idle()
+	f.waker.Step(context.Background())
+	if len(f.runs) != 2+len(retryBackoff) {
+		t.Errorf("no attempt after a new turn: %d runs", len(f.runs))
+	}
+}
+
+func TestAMessageArrivingDuringTheBackoffJoinsTheRetryAndDoesNotCauseAnotherAttempt(t *testing.T) {
+	f := newFixture()
+	f.errs = []error{errors.New("exit status 1")}
+	f.mail.fresh = []adapter.Message{mail("m1", "bob@alice")}
+	f.idle()
+	f.waker.Step(context.Background())
+	f.mail.fresh = append(f.mail.fresh, mail("m2", "carol@alice"))
+	f.waker.Step(context.Background())
+	f.afterBackoff(0)
+	f.waker.Step(context.Background())
+	f.waker.Step(context.Background())
+
+	if len(f.runs) != 2 || strings.Join(f.mail.marked, ",") != "m1,m2" || !strings.Contains(f.runs[1][5], "2 new message(s)") {
+		t.Errorf("runs %v, marked %v", f.runs, f.mail.marked)
+	}
+}
+
+func TestTheRetryIsDroppedWhenTheMailIsNoLongerPending(t *testing.T) {
+	f := newFixture()
+	f.err = errors.New("exit status 1")
+	f.mail.fresh = []adapter.Message{mail("m1", "bob@alice")}
+	f.idle()
+	f.waker.Step(context.Background())
+	f.mail.fresh = nil // the hook notice told it
+	f.afterBackoff(0)
+	f.waker.Step(context.Background())
+	if f.waker.failures != 0 {
+		t.Fatalf("a retry is pending without mail")
+	}
+	f.mail.fresh = []adapter.Message{mail("m2", "bob@alice")}
+	f.now = f.now.Add(time.Hour)
+	f.waker.Step(context.Background())
+	if len(f.runs) != 2 || len(f.logs) != 2 {
+		t.Errorf("runs %d, logs %v", len(f.runs), f.logs)
 	}
 }
 

@@ -5,6 +5,7 @@ package codexwake
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os/exec"
 	"regexp"
@@ -29,6 +30,10 @@ const (
 	// maxNamedSenders keeps the message short.
 	maxNamedSenders = 5
 )
+
+// retryBackoff is the wait before each retry of a wake that failed for certain: the number of
+// entries is the number of retries.
+var retryBackoff = []time.Duration{5 * time.Second, 15 * time.Second, 45 * time.Second}
 
 // sessionID is what Codex calls a session id: a UUID today. The pattern is deliberately wider but
 // cannot start with a hyphen, so it can never be taken for a flag.
@@ -65,8 +70,19 @@ type Waker struct {
 	session   string // of the Codex session; empty until a Codex hook reported one
 	idle      bool
 	idleSince time.Time
-	woken     bool // a wake went out since the last turn started
+	woken     bool // a wake went out, or may have, since the last turn started
 	lastWake  time.Time
+	failures  int       // definite failures of the wake in this idle spell, while a retry is pending
+	retryAt   time.Time // when the pending retry is due
+	// generation changes whenever a pending retry is cancelled, so an attempt still running then
+	// does not schedule one.
+	generation int
+}
+
+// cancelRetry drops a pending retry. The caller holds mu.
+func (waker *Waker) cancelRetry() {
+	waker.failures = 0
+	waker.generation++
 }
 
 // Event follows the session's hooks. Only Codex events with a valid session id count, so a
@@ -81,18 +97,28 @@ func (waker *Waker) Event(event presence.Event) {
 	defer waker.mu.Unlock()
 	switch event.Kind {
 	case presence.EventStop:
+		if event.Session != waker.session {
+			waker.cancelRetry()
+		}
 		waker.session, waker.idle, waker.idleSince = event.Session, true, waker.Now()
 	case presence.EventPrompt, presence.EventSessionStart:
+		waker.cancelRetry()
 		waker.session, waker.idle, waker.woken = event.Session, false, false
 	case presence.EventSessionEnd:
+		waker.cancelRetry()
 		waker.session, waker.idle = "", false
 	}
 }
 
 // readyToWake says whether a wake may go out now. The caller holds mu.
 func (waker *Waker) readyToWake(now time.Time) bool {
-	return waker.session != "" && waker.idle && !waker.woken &&
-		now.Sub(waker.idleSince) >= settle && now.Sub(waker.lastWake) >= minGap
+	if waker.session == "" || !waker.idle || waker.woken || now.Sub(waker.idleSince) < settle {
+		return false
+	}
+	if waker.failures > 0 {
+		return !now.Before(waker.retryAt)
+	}
+	return now.Sub(waker.lastWake) >= minGap
 }
 
 // Run watches for mail until ctx ends.
@@ -109,9 +135,12 @@ func (waker *Waker) Run(ctx context.Context) {
 	}
 }
 
-// Step wakes the session once if it is idle, not woken since its last turn and mail waits. The
-// mail is marked told only when the command succeeded, so a failed wake leaves it to the next
-// turn's hook notice, and a failure is not retried before that turn.
+// Step wakes the session once per idle spell if it is idle and mail waits. The mail is marked told
+// only when the command succeeded. A command that failed for certain (it could not start, or it
+// exited with an error in time) is retried after retryBackoff, as long as the session stays idle
+// and mail still waits; once the retries are used up the mail is left to the next turn's hook
+// notice. A command that was cut off may have queued the message: it counts as a wake, is never
+// retried, and leaves the mail untold for the hook notice.
 func (waker *Waker) Step(ctx context.Context) {
 	waker.mu.Lock()
 	ready := waker.readyToWake(waker.Now())
@@ -120,7 +149,15 @@ func (waker *Waker) Step(ctx context.Context) {
 		return
 	}
 	fresh, _, err := waker.Mail.PeekNewMail()
-	if err != nil || len(fresh) == 0 {
+	if err != nil {
+		return
+	}
+	if len(fresh) == 0 {
+		waker.mu.Lock()
+		if waker.failures > 0 {
+			waker.cancelRetry()
+		}
+		waker.mu.Unlock()
 		return
 	}
 	// A turn may have started while the mail was read: look again before committing to the wake.
@@ -130,22 +167,53 @@ func (waker *Waker) Step(ctx context.Context) {
 		waker.mu.Unlock()
 		return
 	}
-	waker.woken, waker.lastWake = true, now
-	session := waker.session
+	waker.lastWake = now
+	session, generation, attempt := waker.session, waker.generation, waker.failures+1
 	waker.mu.Unlock()
 
-	ctx, cancel := context.WithTimeout(ctx, runTimeout)
+	runCtx, cancel := context.WithTimeout(ctx, runTimeout)
 	defer cancel()
-	if out, err := waker.Runner(ctx, waker.Bin, QueueArgs(session, fresh)...); err != nil {
-		waker.Log("codex wake failed: %v: %.200s", err, strings.TrimSpace(string(out)))
+	out, err := waker.Runner(runCtx, waker.Bin, QueueArgs(session, fresh)...)
+	if errors.Is(err, exec.ErrWaitDelay) {
+		// codex exited with status 0 and only something it started still held the output pipe:
+		// the message is queued, and a retry would queue it twice.
+		err = nil
+	}
+	cutOff := runCtx.Err() != nil
+
+	output := strings.TrimSpace(string(out))
+	waker.mu.Lock()
+	current := generation == waker.generation
+	if err == nil || cutOff {
+		if current {
+			waker.woken, waker.failures = true, 0
+		}
+		waker.mu.Unlock()
+		if cutOff && err != nil {
+			waker.Log("codex wake attempt %d cut off: %v: %.200s; not retried, the mail stays untold", attempt, err, output)
+			return
+		}
+		ids := make([]string, len(fresh))
+		for i, message := range fresh {
+			ids[i] = message.Envelope.ID
+		}
+		waker.Mail.MarkNotified(ids)
+		waker.Log("woke Codex session %s for %d message(s) on attempt %d", session, len(fresh), attempt)
 		return
 	}
-	ids := make([]string, len(fresh))
-	for i, message := range fresh {
-		ids[i] = message.Envelope.ID
+	defer waker.mu.Unlock()
+	switch {
+	case !current:
+		waker.Log("codex wake attempt %d failed: %v: %.200s; cancelled meanwhile, not retried", attempt, err, output)
+	case waker.failures < len(retryBackoff):
+		delay := retryBackoff[waker.failures]
+		waker.failures++
+		waker.retryAt = waker.Now().Add(delay)
+		waker.Log("codex wake attempt %d failed: %v: %.200s; retry in %s", attempt, err, output, delay)
+	default:
+		waker.woken, waker.failures = true, 0
+		waker.Log("codex wake attempt %d failed: %v: %.200s; giving up until the next turn", attempt, err, output)
 	}
-	waker.Mail.MarkNotified(ids)
-	waker.Log("woke Codex session %s for %d message(s)", session, len(fresh))
 }
 
 // QueueArgs are the arguments of `codex queue` for the session. The text is a user prompt to
