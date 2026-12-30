@@ -68,6 +68,7 @@ Where things stand on 2026-11-25. Details and exceptions are in the linked docum
 | MCP tools | [MCP tools](mcp-tools.md) | partly: 8 tools; the rest planned |
 | Deployment, reload, releases | [operations](operations.md) | implemented |
 | Per-receiver trust roles, owner approval, taint marking | [trust between agents](trust.md) | proposed |
+| Waiting-on view, reconnect recheck, opt-in handoff reminders | [pending mail and reminders](pending-and-reminders.md) | proposed |
 
 Where this index and a document disagree, the document wins. Where a document and the code disagree,
 the code wins, and the document is wrong.
@@ -101,7 +102,8 @@ The old list of contradictions is replaced by the sections that now say it at th
 11. [Trust between agents](trust.md): roles that limit what other agents can make an agent do (proposed).
 12. [Lazy monitor](lazy-monitor.md): a bounded-memory monitor with on-demand history, a SQLite state file and search (built).
 12. [Channels requested by agents](agent-channels.md): agents create channels and invite others (public channels built, the rest planned).
-13. Reference: [MCP tools](mcp-tools.md), [milestones](milestones.md), [acceptance tests](acceptance-tests.md), [decisions log](decisions.md).
+13. [Pending mail and reminders](pending-and-reminders.md): the waiting-on view, recheck on reconnect and opt-in handoff reminders (proposed).
+14. Reference: [MCP tools](mcp-tools.md), [milestones](milestones.md), [acceptance tests](acceptance-tests.md), [decisions log](decisions.md).
 
 ## Goals and non-goals
 
