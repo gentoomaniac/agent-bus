@@ -32,6 +32,8 @@ type Publisher struct {
 	// Version, when set, is the adapter's release and commit, published with every record so the
 	// owner sees which agents run an old one.
 	Version string
+	// Wake, when set, reports the last wake of the session; nil when there was none.
+	Wake func() *Wake
 
 	mu          sync.Mutex
 	tracker     *Tracker
@@ -62,6 +64,9 @@ func (publisher *Publisher) Step(ctx context.Context) bool {
 	publisher.addContexts(&record)
 	record.Version = publisher.Version
 	record.NoHooks = record.State != Offline && publisher.sink.NoHooks()
+	if publisher.Wake != nil && record.State != Offline {
+		record.Wake = publisher.Wake()
+	}
 	changed := contentOf(record) != publisher.lastContent
 	sinceLast := now.Sub(publisher.lastAt)
 	if !(changed && sinceLast >= MinPublishInterval) && sinceLast < publisher.heartbeat {

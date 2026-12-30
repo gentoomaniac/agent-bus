@@ -37,7 +37,7 @@ func working(updated time.Time) presence.Record {
 	return presence.Record{
 		State: presence.Working, Since: updated, Updated: updated, Activity: "Edit main.go", ActivitySince: updated,
 		Workers: []presence.Worker{{Description: "review", Since: updated}}, Pending: 2,
-		Version: "0.3.3 (81c25a6)", NoHooks: true,
+		Version: "0.3.3 (81c25a6)", NoHooks: true, Wake: &presence.Wake{State: presence.WakeStalled, At: updated},
 	}
 }
 
@@ -72,7 +72,7 @@ func TestPresenceShowsAPublishedRecordAndOneStoredBeforeStart(t *testing.T) {
 	monitor := runPresenceMonitor(t, fake, 0)
 
 	view := waitForPresence(t, monitor, func(view Presence) bool { return view.State == presence.Working })
-	if view.Activity != "Edit main.go" || len(view.Workers) != 1 || view.Pending != 2 || view.Version != "0.3.3 (81c25a6)" || !view.NoHooks {
+	if view.Activity != "Edit main.go" || len(view.Workers) != 1 || view.Pending != 2 || view.Version != "0.3.3 (81c25a6)" || !view.NoHooks || view.Wake == nil || view.Wake.State != presence.WakeStalled {
 		t.Errorf("record stored before the start: %+v", view)
 	}
 
@@ -167,5 +167,18 @@ func TestPresenceIsServedAndStreamed(t *testing.T) {
 	getJSON(t, server, "/api/v1/presence", &views)
 	if len(views) != 1 || views[0].State != presence.Working {
 		t.Errorf("/api/v1/presence = %+v", views)
+	}
+}
+
+func TestPresenceDropsAWakeWithAnUnknownState(t *testing.T) {
+	fake := newFakeBus(t, newTestAgent(presenceAgent))
+	record := working(time.Now())
+	record.Wake = &presence.Wake{State: "<b>stalled</b>", At: time.Now()}
+	fake.presence[presenceAgent] = recordJSON(t, record)
+	monitor := runPresenceMonitor(t, fake, 0)
+
+	view := waitForPresence(t, monitor, func(view Presence) bool { return view.State == presence.Working })
+	if view.Wake != nil {
+		t.Errorf("a hostile wake state was shown: %+v", view.Wake)
 	}
 }

@@ -58,6 +58,7 @@ Each adapter that holds its identity publishes one record:
 | `context` | The context size: `tokens` (input plus cache reads and writes of the latest model reply), `model`, `at`. Each worker has its own. |
 | `version` | The adapter's release and commit, e.g. `0.3.3 (81c25a6)`. Older adapters publish none, and the monitor and the extension then omit the line. |
 | `no_hooks` | `true` when no hook of the session has reached the adapter's socket (any request counts) and the adapter has been up for more than 2 minutes: the first hook can trail the MCP server's start. Once a hook is heard it is absent for the rest of the process, and the offline record never has it. The monitor and the extension warn that mail waits until the agent looks. A known false positive: after the MCP server restarts mid-session (`/mcp` reconnect) with no hook for 2 minutes, a working setup shows the warning until the next hook fires. |
+| `wake` | Only for a Codex session run with `--codex-wake`, once it has woken the session: `state` (`queued`: `codex queue` took the message, no turn has started; `started`: a turn started after the wake; `stalled`: queued, but no turn started within a minute; `failed`: the retries ran out) and `at`, when that state was reached. The offline record never has it; a reader drops a state it does not know. See [Codex](../codex.md). |
 
 It publishes on change, at most every 3 seconds, and every 30 seconds as a heartbeat. On a clean end
 it publishes `offline`.

@@ -2,6 +2,7 @@ package presence
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -314,5 +315,42 @@ func TestPublisherPublishesNoHooksExceptWhenOffline(t *testing.T) {
 	}
 	if last := sink.published[len(sink.published)-1]; last.State != Offline || last.NoHooks {
 		t.Errorf("the offline record: %+v", last)
+	}
+}
+
+func TestPublisherPublishesTheWakeExceptWhenOffline(t *testing.T) {
+	sink := &fakeSink{}
+	now := start
+	publisher := NewPublisher(sink, 30*time.Second, func() time.Time { return now })
+	publisher.Wake = func() *Wake { return &Wake{State: WakeQueued, At: now} }
+	publisher.Step(context.Background())
+	now = now.Add(MinPublishInterval)
+	publisher.Event(Event{Kind: EventSessionEnd})
+	publisher.Step(context.Background())
+	if wake := sink.published[0].Wake; wake == nil || wake.State != WakeQueued {
+		t.Errorf("the live record's wake: %+v", wake)
+	}
+	if last := sink.published[len(sink.published)-1]; last.State != Offline || last.Wake != nil {
+		t.Errorf("the offline record: %+v", last)
+	}
+}
+
+func TestWakeSurvivesTheJSONRoundTripAndOmitsItselfWhenAbsent(t *testing.T) {
+	payload, _ := json.Marshal(Record{State: Idle, Wake: &Wake{State: WakeFailed, At: start}})
+	var record Record
+	if err := json.Unmarshal(payload, &record); err != nil || record.Wake == nil || record.Wake.State != WakeFailed || !record.Wake.At.Equal(start) {
+		t.Errorf("round trip: %+v, %v", record.Wake, err)
+	}
+	if payload, _ := json.Marshal(Record{State: Idle}); strings.Contains(string(payload), "wake") {
+		t.Errorf("an absent wake is published: %s", payload)
+	}
+}
+
+func TestCleanWakeDropsAnUnknownState(t *testing.T) {
+	if CleanWake(&Wake{State: "<script>", At: start}) != nil || CleanWake(nil) != nil {
+		t.Error("an unknown state or no wake survived")
+	}
+	if got := CleanWake(&Wake{State: WakeStarted, At: start}); got == nil || got.State != WakeStarted {
+		t.Errorf("a known state was dropped: %+v", got)
 	}
 }

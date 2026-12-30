@@ -99,6 +99,30 @@ type Record struct {
 	Context       *Context  `json:"context,omitempty"`  // of the session's latest model reply
 	Version       string    `json:"version,omitempty"`  // of the adapter: "0.3.3 (81c25a6)"; absent from older ones
 	NoHooks       bool      `json:"no_hooks,omitempty"` // no hook reached the adapter: nothing tells the agent of mail
+	Wake          *Wake     `json:"wake,omitempty"`     // the last wake of an idle Codex session (--codex-wake)
+}
+
+// The states of a Wake.
+const (
+	WakeQueued  = "queued"  // codex queue took the message; no turn has started yet
+	WakeStarted = "started" // a turn started after the wake
+	WakeStalled = "stalled" // queued, but no turn started in time: the mail waits for the next hook notice
+	WakeFailed  = "failed"  // codex queue failed until the retries ran out
+)
+
+// Wake is the outcome of the last wake of a Codex session, as far as the adapter knows.
+type Wake struct {
+	State string    `json:"state"`
+	At    time.Time `json:"at"` // when the state was reached
+}
+
+// CleanWake returns the wake of a record from a peer as the owner may be shown it: nil unless it
+// names a known state.
+func CleanWake(wake *Wake) *Wake {
+	if wake == nil || !slices.Contains([]string{WakeQueued, WakeStarted, WakeStalled, WakeFailed}, wake.State) {
+		return nil
+	}
+	return &Wake{State: wake.State, At: wake.At}
 }
 
 // NoHooksGrace is how long an adapter waits for its first hook before the record says there are

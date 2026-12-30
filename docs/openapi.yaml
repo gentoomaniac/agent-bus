@@ -593,6 +593,21 @@ components:
           description: >-
             True when no hook of the agent's session has reached its adapter, 2 minutes after the
             adapter started: the agent is not told of mail and not woken when idle. Absent otherwise.
+        wake:
+          type: object
+          description: >-
+            The last wake of a Codex session run with `--codex-wake`. Absent for other harnesses,
+            before the first wake and for an offline agent.
+          required: [state, at]
+          properties:
+            state:
+              type: string
+              enum: [queued, started, stalled, failed]
+              description: >-
+                `queued`: `codex queue` took the message and no turn has started. `started`: a turn
+                started after the wake. `stalled`: no turn started within a minute; the mail waits
+                for the next hook notice. `failed`: the retries ran out.
+            at: { type: string, format: date-time, description: When the state was reached. }
     Context:
       type: object
       description: >-
