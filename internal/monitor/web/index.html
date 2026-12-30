@@ -78,12 +78,21 @@
   button.star.on, button.bell.on, button.star:focus-visible, button.bell:focus-visible { opacity: 1; }
   button.star:focus-visible, button.bell:focus-visible { outline: 2px solid var(--accent); }
   @media (hover: none) { button.star, button.bell { opacity: .6; } }
+  /* With a pointer they also take no room until shown, so names keep it; a focused one is shown, so the keyboard reaches them. */
+  @media (hover: hover) {
+    button.star, button.bell { width: 0; padding: 0; overflow: hidden; }
+    li.item:hover button.star, li.item:focus-within button.star, li.item:hover button.bell, li.item:focus-within button.bell, button.star.on, button.bell.on { width: auto; padding: 0 2px; }
+  }
   li.item.has-unread .label { font-weight: 700; color: var(--side-text); }
   /* The line above the first message that arrived since the channel was last looked at. */
   .new-marker { display: flex; align-items: center; gap: 8px; margin: 6px 0; color: var(--mention); font-size: var(--font-xs); font-weight: 700; }
   .new-marker::before { content: ""; flex: 1; border-top: 1px solid var(--mention); }
   /* A direct message is one line: its name takes the room, then the time and the unread count in a column of their own, so the counts of all rows line up. */
-  li.item.direct .agent-line, li.item.direct > .label { flex: 1; }
+  li.item.direct .agent-line, li.item.direct > .label, .conversation { flex: 1; }
+  .conversation { display: flex; min-width: 0; }
+  .conversation .cut { flex: 0 1 auto; }
+  .conversation .sep { flex: none; padding: 0 4px; }
+  .conversation .sep:first-child { padding-left: 0; }
   li.item .when { flex: none; color: var(--side-muted); font-size: var(--font-s); }
   li.item .unread-slot { flex: none; min-width: 2.6em; text-align: right; }
   /* What agents say to each other is not the owner's to act on: its count is text, not the badge. */
@@ -1567,23 +1576,29 @@ function fillSection(section, channels, emptyText, render = (list) => list.map(c
 const bellGlyph = (subscribed) => (subscribed ? "\u{1F514}" : "\u{1F515}");
 const bellTitle = (subscribed) => (subscribed ? "Subscribed: every new message notifies. Click to unsubscribe" : "Subscribe: notify for every new message here");
 
-// A DM between two other agents: "a \u21c4 b", how long ago and the unread count as plain text. No
-// star or bell: they are not the owner's conversations, and the room goes to the names.
+function starButton(channel) {
+  const favourite = state.favourites.has(channel.id);
+  return el("button", { type: "button", class: "star" + (favourite ? " on" : ""), "data-channel": channel.id, title: favourite ? "Remove from Favourites" : "Add to Favourites", "aria-label": "Favourite", "aria-pressed": String(favourite),
+    onclick: (event) => { event.stopPropagation(); toggleFavourite(channel.id); } }, favourite ? "\u2605" : "\u2606");
+}
+
+// A DM between two other agents: "a \u21c4 b", how long ago and the unread count as plain text. Each
+// side is cut on its own, so both names stay partly visible. Only a star, for taking one out of
+// Favourites; there is no bell, they are not the owner's conversations.
 function agentConversationItem(channel) {
   const unread = unreadCount(channel);
   const agents = dmAgents(channel);
+  const { prefix, sides } = conversationSides(agents);
   const since = channel.last_time ? shortTime(channel.last_time, Date.now(), true) : "";
   return el("li", { class: "item direct" + (channel.id === state.selected ? " selected" : ""), title: agents.join(" \u21c4 "), onclick: () => select(channel.id) },
-    el("span", { class: "label" }, agents.map((id) => displayName(id, state.ambiguous)).join(" \u21c4 ")),
-    el("span", { class: "when" }, since), el("span", { class: "unread-slot" }, unread ? el("span", { class: "unread quiet" }, String(unread)) : ""));
+    el("span", { class: "conversation" }, ...(prefix ? [el("span", { class: "sep" }, prefix)] : []), el("span", { class: "cut" }, sides[0]), el("span", { class: "sep" }, "\u21c4"), el("span", { class: "cut" }, sides[1])),
+    el("span", { class: "when" }, since), el("span", { class: "unread-slot" }, unread ? el("span", { class: "unread quiet" }, String(unread)) : ""), starButton(channel));
 }
 
 function channelItem(channel) {
   if (channel.kind === "dm" && !isOwnDirect(channel)) return agentConversationItem(channel);
   const unread = unreadCount(channel);
-  const favourite = state.favourites.has(channel.id);
-  const star = el("button", { type: "button", class: "star" + (favourite ? " on" : ""), "data-channel": channel.id, title: favourite ? "Remove from Favourites" : "Add to Favourites", "aria-label": "Favourite", "aria-pressed": String(favourite),
-    onclick: (event) => { event.stopPropagation(); toggleFavourite(channel.id); } }, favourite ? "\u2605" : "\u2606");
+  const star = starButton(channel);
   const subscribed = state.subscribed.has(channel.id);
   const bell = el("button", { type: "button", class: "bell" + (subscribed ? " on" : ""), "data-channel": channel.id, title: bellTitle(subscribed), "aria-label": "Notifications", "aria-pressed": String(subscribed),
     onclick: (event) => { event.stopPropagation(); toggleSubscription(channel.id); } }, bellGlyph(subscribed));
@@ -1991,6 +2006,14 @@ function ambiguousNames(agentIds) {
   const idsByName = new Map();
   for (const id of agentIds) idsByName.set(shortName(id), (idsByName.get(shortName(id)) || new Set()).add(id));
   return new Set([...idsByName].filter(([, ids]) => ids.size > 1).map(([name]) => name));
+}
+
+// How an agent conversation reads: the bare short names. When both sides share one, only their
+// owners tell them apart: prefix "dk2: " and the sides "gentoobox" and "stealth".
+function conversationSides(agentIds) {
+  const [first, second] = agentIds;
+  if (shortName(first) === shortName(second)) return { prefix: shortName(first) + ": ", sides: agentIds.map(ownerOf) };
+  return { prefix: "", sides: agentIds.map(shortName) };
 }
 
 // An agent's short name, with " \u00b7 owner" only where the name alone does not say which agent.
