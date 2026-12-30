@@ -296,9 +296,9 @@ of its own.
 
 The composer rests as just the title and message fields. Focusing either one shows the type
 selector, the "Aimed at" input and the Send button, and it closes again after a send or when focus
-leaves it empty (Esc leaves it too). It stays open while it holds text, a target or an error. At rest
-it still shows a note when the note matters: the error, "Sent." after a send, why it is read-only,
-and, in a DM, whom it sends to.
+leaves it empty (Esc leaves it too). Ctrl+Enter (Cmd+Enter on a Mac) sends; Enter adds a line. It
+stays open while it holds text, a target or an error. At rest it still shows a note when the note
+matters: the error, "Sent." after a send, why it is read-only, and, in a DM, whom it sends to.
 
 `human@<owner>` stays refused: its password-protected key is deferred
 ([design/monitor-and-api.md](design/monitor-and-api.md)), so `--agent human@...` starts read-only

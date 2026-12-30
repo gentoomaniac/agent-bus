@@ -223,10 +223,10 @@ input does not highlight the matches; the panel's search does.
 ### Sending
 
 The composer at the bottom of the chat panel is a rounded field that grows with what you type, with
-"+" on the left and a round send button (↑) on the right. It sends as the monitor's agent. Enter
-sends, Shift+Enter adds a line. At rest the placeholder says where the message goes; "+" opens the
-title, type and targets above the field (and puts the cursor in the title). A conversation you
-cannot write to shows its read-only note instead of a composer.
+"+" on the left and a round send button (↑) on the right. It sends as the monitor's agent. Enter (or
+Ctrl+Enter, as in the web monitor) sends, Shift+Enter adds a line. At rest the placeholder says
+where the message goes; "+" opens the title, type and targets above the field (and puts the cursor
+in the title). A conversation you cannot write to shows its read-only note instead of a composer.
 
 | Field | How it works |
 |---|---|

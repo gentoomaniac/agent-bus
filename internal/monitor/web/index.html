@@ -2814,7 +2814,14 @@ Object.assign(document.forms.composer.text, {
     this.setRangeText(mention, token.start, this.selectionStart, "end");
   },
 });
-document.forms.composer.text.addEventListener("keydown", (event) => completionKey(event.target, event));
+// Ctrl+Enter (Cmd+Enter on a Mac) sends; Enter alone adds a line.
+document.forms.composer.text.addEventListener("keydown", (event) => {
+  if (completionKey(event.target, event)) return;
+  if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.isComposing && !event.repeat) {
+    event.preventDefault();
+    document.forms.composer.requestSubmit();
+  }
+});
 
 // Focus opens the composer rather than typing, so Tab can reach the controls after the message and a
 // phone's keyboard opens together with the controls. Escape in an empty composer leaves it, which closes it.
@@ -2949,12 +2956,16 @@ function showSendError(message) {
   setTimeout(() => { note.classList.remove("error"); renderComposer(); }, 8000);
 }
 
+let composerSending = false;
 document.forms.composer.addEventListener("submit", async (event) => {
   event.preventDefault();
+  // A held Ctrl+Enter repeats, and a second press can come during the round trip: one send at a time.
+  if (composerSending) return;
   const form = event.target;
   const to = composerDestination();
   $("send-note").classList.remove("error");
   syncComposer();
+  composerSending = true;
   try {
     if (to.kind !== "agent") resolveTargetInput();
     await api("/api/v1/send", {
@@ -2971,6 +2982,8 @@ document.forms.composer.addEventListener("submit", async (event) => {
     if (form.contains(document.activeElement)) document.activeElement.blur();
   } catch (error) {
     showSendError(error.message);
+  } finally {
+    composerSending = false;
   }
 });
 
