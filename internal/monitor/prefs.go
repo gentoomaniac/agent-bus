@@ -19,6 +19,7 @@ const (
 	maxPrefChannels   = 2000 // read markers
 	maxPrefFavourites = 200
 	maxPrefSubscribed = 200
+	maxPrefMuted      = 200
 	maxPrefSections   = 200
 	maxPrefNameLength = 200
 )
@@ -29,11 +30,12 @@ type Prefs struct {
 	Read       map[string]uint64 `json:"read"`       // channel ID -> last read stream sequence
 	Favourites []string          `json:"favourites"` // channel IDs
 	Subscribed []string          `json:"subscribed"` // channel IDs whose messages notify
+	Muted      []string          `json:"muted"`      // channel IDs of own direct messages whose messages do not notify
 	Collapsed  []string          `json:"collapsed"`  // folded sidebar sections: favourites, channels, dms, agents; agentconvs-open when that one, folded by default, is open
 }
 
 func (p Prefs) clone() Prefs {
-	return Prefs{Read: maps.Clone(p.Read), Favourites: slices.Clone(p.Favourites), Subscribed: slices.Clone(p.Subscribed), Collapsed: slices.Clone(p.Collapsed)}
+	return Prefs{Read: maps.Clone(p.Read), Favourites: slices.Clone(p.Favourites), Subscribed: slices.Clone(p.Subscribed), Muted: slices.Clone(p.Muted), Collapsed: slices.Clone(p.Collapsed)}
 }
 
 var errPrefsSave = errors.New("saving the prefs")
@@ -51,7 +53,7 @@ type prefsStore struct {
 // loadPrefs reads the file. A missing file means empty prefs; a corrupt one is reported and the
 // monitor starts empty (the next change replaces it).
 func loadPrefs(path string, report func(error)) *prefsStore {
-	store := &prefsStore{path: path, report: report, prefs: Prefs{Read: map[string]uint64{}, Favourites: []string{}, Subscribed: []string{}, Collapsed: []string{}}}
+	store := &prefsStore{path: path, report: report, prefs: Prefs{Read: map[string]uint64{}, Favourites: []string{}, Subscribed: []string{}, Muted: []string{}, Collapsed: []string{}}}
 	if path == "" {
 		return store
 	}
@@ -70,6 +72,9 @@ func loadPrefs(path string, report func(error)) *prefsStore {
 			}
 			if loaded.Subscribed != nil {
 				store.prefs.Subscribed = loaded.Subscribed
+			}
+			if loaded.Muted != nil {
+				store.prefs.Muted = loaded.Muted
 			}
 			if loaded.Collapsed != nil {
 				store.prefs.Collapsed = loaded.Collapsed
@@ -143,6 +148,11 @@ func (store *prefsStore) setSubscribed(channels []string) error {
 	return err
 }
 
+func (store *prefsStore) setMuted(channels []string) error {
+	_, err := store.change(func(prefs *Prefs) error { prefs.Muted = channels; return nil })
+	return err
+}
+
 func (store *prefsStore) setCollapsed(sections []string) error {
 	_, err := store.change(func(prefs *Prefs) error { prefs.Collapsed = sections; return nil })
 	return err
@@ -206,6 +216,10 @@ func (monitor *Monitor) servePrefsFavourites(w http.ResponseWriter, r *http.Requ
 
 func (monitor *Monitor) servePrefsSubscribed(w http.ResponseWriter, r *http.Request) {
 	monitor.servePrefsList(w, r, maxPrefSubscribed, monitor.prefs.setSubscribed)
+}
+
+func (monitor *Monitor) servePrefsMuted(w http.ResponseWriter, r *http.Request) {
+	monitor.servePrefsList(w, r, maxPrefMuted, monitor.prefs.setMuted)
 }
 
 func (monitor *Monitor) servePrefsCollapsed(w http.ResponseWriter, r *http.Request) {

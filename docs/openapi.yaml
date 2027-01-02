@@ -407,6 +407,26 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "415": { $ref: "#/components/responses/Error" }
+  /api/v1/prefs/muted:
+    put:
+      operationId: putMuted
+      summary: Replace the channel IDs of the owner's own direct messages that do not notify.
+      description: Needs the same origin rules as `send`. At most 200 names.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Names" }
+      responses:
+        "200":
+          description: The new prefs.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Prefs" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "415": { $ref: "#/components/responses/Error" }
   /api/v1/prefs/collapsed:
     put:
       operationId: putCollapsed
@@ -493,7 +513,7 @@ components:
       items: { type: string, minLength: 1, maxLength: 200 }
     Prefs:
       type: object
-      required: [read, favourites, subscribed, collapsed]
+      required: [read, favourites, subscribed, muted, collapsed]
       properties:
         read: { $ref: "#/components/schemas/ReadMarkers" }
         favourites:
@@ -504,6 +524,10 @@ components:
           type: array
           maxItems: 200
           items: { type: string, description: A channel ID. }
+        muted:
+          type: array
+          maxItems: 200
+          items: { type: string, description: The channel ID of an own direct message that does not notify. }
         collapsed:
           type: array
           maxItems: 200

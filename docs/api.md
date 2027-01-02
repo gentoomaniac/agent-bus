@@ -412,20 +412,21 @@ client (there is one password, so one user). They are stored in `prefs.json` nex
 hash and answered by `GET /api/v1/prefs`:
 
 ```json
-{"read": {"general": 12, "group:ops": 40}, "favourites": ["group:ops"], "subscribed": ["group:ops"], "collapsed": ["agents"]}
+{"read": {"general": 12, "group:ops": 40}, "favourites": ["group:ops"], "subscribed": ["group:ops"], "muted": ["dm:a@x:b@x"], "collapsed": ["agents"]}
 ```
 
 - `read` maps a channel ID to the last stream sequence the owner has read.
 - `favourites` lists channel IDs. `subscribed` lists the channel IDs whose messages notify the
-  owner (besides messages addressed to them). `collapsed` lists the folded sections: `favourites`, `channels`,
+  owner (besides messages addressed to them). `muted` lists the channel IDs of the owner's own direct
+  messages (the monitor's agent and one other) whose messages do not notify, although they are addressed to the owner. `collapsed` lists the folded sections: `favourites`, `channels`,
   `dms`, `agents`, and `agents@<owner>` for an owner group of agents; the exception is `agentconvs-open`, listed while the Agent conversations section is open (it starts folded).
 - `POST /api/v1/prefs/read` takes `{"<channel>": <sequence>, ...}` and raises each marker to the
   given sequence; a lower value never moves a marker back. It answers the merged `read` map.
-- `PUT /api/v1/prefs/favourites`, `PUT /api/v1/prefs/subscribed` and `PUT /api/v1/prefs/collapsed` take a JSON array, replace the
+- `PUT /api/v1/prefs/favourites`, `PUT /api/v1/prefs/subscribed`, `PUT /api/v1/prefs/muted` and `PUT /api/v1/prefs/collapsed` take a JSON array, replace the
   stored one and answer the new prefs.
 
 Like `send`, these want `Content-Type: application/json` and the same origin rules. Names are
-strings of 1 to 200 bytes; there are at most 2000 read markers, 200 favourites, 200 subscriptions and 200 sections;
+strings of 1 to 200 bytes; there are at most 2000 read markers, 200 favourites, 200 subscriptions, 200 muted conversations and 200 sections;
 sequences are non-negative integers; a body is at most 256 KiB. A wrong `Content-Type` gets a
 `415` `unsupported_media_type`; anything else invalid (including `null`) is a `400` `bad_request`. Every change is sent to the open event streams as a `prefs` event.
 
@@ -446,7 +447,7 @@ data: {"agent":"lib-x@alice","state":"working","since":"2026-11-24T12:00:00Z","a
 
 id: prefs@1795521600000000000
 event: prefs
-data: {"read":{"general":12},"favourites":[],"subscribed":[],"collapsed":["agents"]}
+data: {"read":{"general":12},"favourites":[],"subscribed":[],"muted":[],"collapsed":["agents"]}
 ```
 
 Watch it from a shell (`-N` turns curl's buffering off; stop it with Ctrl+C):
