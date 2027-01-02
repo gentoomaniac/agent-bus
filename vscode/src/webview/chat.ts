@@ -116,15 +116,19 @@ function paintDots(): void {
 // The agents that read the channel, on the right, by owner and with their state; the monitor's
 // own agent is left out, as in the side panel. A direct message has none: its two agents are in
 // the title.
-let showMembers = true;
+// The panel remembers the choice for each width: wide shows the list beside the messages, narrow (the
+// stylesheet's 520 px) hides it and shows it over the messages when asked.
+const narrowPanel = window.matchMedia("(max-width: 520px)");
+const membersChoice = { wide: true, narrow: false };
+const isMembersShown = () => narrowPanel.matches ? membersChoice.narrow : membersChoice.wide;
 // The bus owner invites agents at the top of the pane and removes one with the × on its row; busd
 // decides whether the monitor's agent may.
 function renderMembers(): void {
   const members = state && !isDirect() ? state.members.filter((id) => id !== state!.self).sort(byOwner) : [];
   const manage = state?.canManageMembers === true;
   membersToggle.hidden = members.length === 0 && !manage;
-  membersToggle.setAttribute("aria-pressed", String(showMembers));
-  memberPane.hidden = membersToggle.hidden || !showMembers;
+  membersToggle.setAttribute("aria-pressed", String(isMembersShown()));
+  memberPane.hidden = membersToggle.hidden || !isMembersShown();
   memberSplit.hidden = memberPane.hidden;
   if (!memberPane.hidden) memberSplit.setAttribute("aria-valuenow", String(Math.round(memberPane.getBoundingClientRect().width)));
   memberPane.replaceChildren();
@@ -193,10 +197,14 @@ memberSplit.addEventListener("keydown", (event) => {
   setMemberWidth(memberPane.getBoundingClientRect().width + delta);
 });
 
-membersToggle.addEventListener("click", () => {
-  showMembers = !showMembers;
+function setMembersShown(shown: boolean): void {
+  if (narrowPanel.matches) membersChoice.narrow = shown;
+  else membersChoice.wide = shown;
   renderMembers();
-});
+}
+
+membersToggle.addEventListener("click", () => setMembersShown(!isMembersShown()));
+narrowPanel.addEventListener("change", renderMembers);
 
 // A sender, type or target in a header is a button: it adds its filter to the search and opens it.
 function renderTag(className: string, text: string, chip: Chip, tooltip = ""): HTMLElement {
@@ -827,6 +835,13 @@ document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape" || !searching || event.defaultPrevented) return;
   event.preventDefault();
   closeSearch();
+});
+// Esc closes the members list where it covers the messages.
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || event.defaultPrevented || !narrowPanel.matches || memberPane.hidden) return;
+  event.preventDefault();
+  setMembersShown(false);
+  membersToggle.focus();
 });
 // Capturing, so the editor's own find does not open: the page owns Ctrl+F (Cmd+F on macOS).
 window.addEventListener("keydown", (event) => {

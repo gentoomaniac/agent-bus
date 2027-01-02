@@ -382,7 +382,12 @@ export class ChatPanels implements vscode.Disposable {
   #members .invite { margin: 4px 10px; }
   .member .remove { visibility: hidden; padding: 0 2px; }
   .member:hover .remove, .member .remove:focus-visible { visibility: visible; }
-  @media (max-width: 520px) { #members, #memberSplit, #membersToggle { display: none; } }
+  /* Too narrow for a list beside the messages: it opens over them, from the button. */
+  @media (max-width: 520px) {
+    #content { position: relative; }
+    #memberSplit { display: none; }
+    #members { position: absolute; top: 0; right: 0; bottom: 0; z-index: 1; background: var(--vscode-editor-background); border-left: 1px solid var(--vscode-panel-border); box-shadow: -4px 0 8px var(--vscode-widget-shadow); }
+  }
   #searchbar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--vscode-panel-border); }
   #searchField { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, transparent); border-radius: 4px; padding: 2px 6px; }
   #searchField:focus-within { border-color: var(--vscode-focusBorder); }

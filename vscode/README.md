@@ -106,7 +106,10 @@ has no conversations of its own, so every DM is listed there.
 A channel's chat panel lists the agents that read it on the right. The members button hides the list. The
 button is left out when the channel has no members to list and you cannot manage them: managing
 needs a group channel and a monitor that sends as an agent. Drag
-its edge, or focus it and use the arrow keys, to resize it.
+its edge, or focus it and use the arrow keys, to resize it. In a panel narrower than 520 px the
+list starts hidden and the button opens it over the messages (Esc or the button closes it; the
+panel remembers one choice for narrow and one for wide). The web monitor does the same with its
+members panel below 1200 px.
 
 ### Channel actions
 
