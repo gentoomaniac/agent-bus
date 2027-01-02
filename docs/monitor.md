@@ -418,6 +418,12 @@ through the HTTP proxy. How to run the monitor next to the broker is in [Docker]
 A live message notifies when it is addressed to the monitor's agent or to `@all` (its targets), when it
 is a direct message to the agent, or when its channel is subscribed (the bell on a channel or
 conversation in the sidebar, and in the channel header). With no agent, only subscriptions notify.
+An own direct message notifies unless it is muted: its bell shows whether it does (🔔 or 🔕) and a
+click mutes or unmutes it, shared with the other clients. The setting "subscribed channels only" takes
+that default away, so a DM then notifies only when its bell is switched on (which subscribes it), and
+"Notify about new messages" off silences everything. The phone layout shows the bell of an own DM in
+both states, because without hover it is the only way to mute one from the list; channels show theirs
+only when subscribed.
 The history loaded when the page connects or reconnects never notifies, and neither do the
 monitor's own messages. Nothing notifies for the open channel while you are looking at the page:
 it is visible and focused.

@@ -88,17 +88,17 @@
   @media (hover: none) { button.group-fold::after { opacity: .7 !important; } }
   button.group-fold span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   li.owner { padding: 6px 12px 2px; font-size: var(--font-s); color: var(--muted); }
-  /* The star adds a channel to Favourites and removes it, the bell subscribes to it; they show on hover or focus, always when on or on a touch screen. */
+  /* The star adds a channel to Favourites and removes it, the bell subscribes to it (on an own DM it mutes and unmutes); they show on hover or focus, always when on (an own DM: when muted) or on a touch screen; the phone layout shows only the bells that are on, and always those of own DMs. */
   /* Hidden by opacity, not visibility, so the keyboard still reaches them; they take the row's text color. */
   button.star, button.bell { all: unset; cursor: pointer; flex: none; color: inherit; opacity: 0; padding: 0 2px; }
   li.item:hover button.star, li.item:focus-within button.star, li.item:hover button.bell, li.item:focus-within button.bell { opacity: .6; }
-  button.star.on, button.bell.on, button.star:focus-visible, button.bell:focus-visible { opacity: 1; }
+  button.star.on, button.bell.on, button.bell.muted, button.star:focus-visible, button.bell:focus-visible { opacity: 1; }
   button.star:focus-visible, button.bell:focus-visible { outline: 2px solid var(--accent); }
   @media (hover: none) { button.star, button.bell { opacity: .6; } }
   /* With a pointer they also take no room until shown, so names keep it; a focused one is shown, so the keyboard reaches them. */
   @media (hover: hover) {
     button.star, button.bell { width: 0; padding: 0; overflow: hidden; }
-    li.item:hover button.star, li.item:focus-within button.star, li.item:hover button.bell, li.item:focus-within button.bell, button.star.on, button.bell.on { width: auto; padding: 0 2px; }
+    li.item:hover button.star, li.item:focus-within button.star, li.item:hover button.bell, li.item:focus-within button.bell, button.star.on, button.bell.on, button.bell.muted { width: auto; padding: 0 2px; }
   }
   li.item.has-unread .label { font-weight: 700; color: var(--side-text); }
   .hash { color: var(--side-muted); }
@@ -401,7 +401,7 @@
     .agent-sub { margin-left: 44px; }
     .meta.retype { display: block; margin-top: 2px; }
     /* The star and the bell show only where they are on: rows stay calm and the names keep their room. */
-    button.star:not(.on), button.bell:not(.on) { display: none; }
+    button.star:not(.on), button.bell:not(.on):not(.dm) { display: none; }
     .session { display: block; }
     #session-status { white-space: pre-line; color: var(--muted); font-size: var(--font-s); }
 
@@ -719,6 +719,7 @@ const state = {
   read: null,                     // channel ID -> sequence read up to; null on a first visit
   favourites: new Set(),          // channel IDs shown under Favourites
   subscribed: new Set(),          // channel IDs whose messages notify
+  muted: new Set(),               // IDs of own direct messages that do not notify
   collapsed: new Set(),           // sidebar sections that are folded
   prefsOnline: false,             // false when the server has no prefs (an old one): the state stays in memory
   marker: null,                   // sequence after which the open channel's "New" line is drawn, or null
@@ -1192,6 +1193,7 @@ function changeSettings(change) {
   applySettings();
   syncSettingsPanel();
   if (!settings.notifications) clearNotified();
+  renderHeader();
   refreshTimes();
   if (state.selected) renderMessages(false);
   renderSidebar();
@@ -1527,6 +1529,7 @@ function applyPrefs(prefs) {
   if (replacements === 0) {
     state.favourites = new Set(prefs.favourites);
     state.subscribed = new Set(prefs.subscribed || []); // missing from a server older than subscriptions
+    state.muted = new Set(prefs.muted || []);
     state.collapsed = new Set(prefs.collapsed);
   }
 }
@@ -1871,8 +1874,26 @@ function toggleFavourite(channelId) {
   document.querySelector(`button.star[data-channel="${CSS.escape(channelId)}"]`)?.focus();
 }
 
+// Whether the bell of a channel or own DM is on. An own DM notifies unless it is muted, and the
+// setting "subscribed channels only" takes that default away, leaving the explicit subscription.
+function notifiesHere(channel) {
+  if (!isOwnDirect(channel)) return state.subscribed.has(channel.id);
+  return !state.muted.has(channel.id) && (state.subscribed.has(channel.id) || settings.notifyScope !== "subscribedOnly");
+}
+
 function toggleSubscription(channelId) {
-  if (!state.subscribed.delete(channelId)) state.subscribed.add(channelId);
+  const channel = channelById(channelId);
+  if (channel && isOwnDirect(channel)) {
+    // Muting and subscribing exclude each other, so the bell and notifyReason always agree.
+    if (notifiesHere(channel)) {
+      state.muted.add(channelId);
+      state.subscribed.delete(channelId);
+    } else {
+      state.muted.delete(channelId);
+      if (!notifiesHere(channel)) state.subscribed.add(channelId);
+    }
+    putPref("muted", state.muted);
+  } else if (!state.subscribed.delete(channelId)) state.subscribed.add(channelId);
   putPref("subscribed", state.subscribed);
   const fromHeader = document.activeElement.matches(".channel-bell");
   renderSidebar();
@@ -1952,7 +1973,10 @@ function fillSection(section, channels, emptyText, render = (list) => list.map(c
 }
 
 const bellGlyph = (subscribed) => (subscribed ? "\u{1F514}" : "\u{1F515}");
-const bellTitle = (subscribed) => (subscribed ? "Subscribed: every new message notifies. Click to unsubscribe" : "Subscribe: notify for every new message here");
+function bellTitle(channel) {
+  if (isOwnDirect(channel)) return notifiesHere(channel) ? "Mute notifications for this conversation" : "Notify for this conversation";
+  return state.subscribed.has(channel.id) ? "Subscribed: every new message notifies. Click to unsubscribe" : "Subscribe: notify for every new message here";
+}
 
 function starButton(channel) {
   const favourite = state.favourites.has(channel.id);
@@ -1976,9 +2000,14 @@ function channelItem(channel) {
   if (channel.kind === "dm" && !isOwnDirect(channel)) return agentConversationItem(channel);
   const unread = unreadCount(channel);
   const star = starButton(channel);
-  const subscribed = state.subscribed.has(channel.id);
-  const bell = el("button", { type: "button", class: "bell" + (subscribed ? " on" : ""), "data-channel": channel.id, title: bellTitle(subscribed), "aria-label": "Notifications", "aria-pressed": String(subscribed),
-    onclick: (event) => { event.stopPropagation(); toggleSubscription(channel.id); } }, bellGlyph(subscribed));
+  const notifies = notifiesHere(channel);
+  const ownDirect = isOwnDirect(channel);
+  // An own DM notifies by default, so its bell stands out when muted, not when on. On the phone
+  // it shows in both states: without hover it is the only way to mute a conversation from the list.
+  const bellState = ownDirect ? " dm" + (notifies ? "" : " muted") : notifies ? " on" : "";
+  const title = bellTitle(channel);
+  const bell = el("button", { type: "button", class: "bell" + bellState, "data-channel": channel.id, title, "aria-label": ownDirect ? title : "Notifications", "aria-pressed": String(notifies),
+    onclick: (event) => { event.stopPropagation(); toggleSubscription(channel.id); } }, bellGlyph(notifies));
   const classes = "item" + (channel.id === state.selected ? " selected" : "") + (isUnseen(channel) ? " has-unread" : "");
   if (channel.kind !== "dm") {
     return el("li", { class: classes, title: describeChannel(channel) + (channel.description ? ": " + channel.description : ""), onclick: () => select(channel.id) },
@@ -2218,12 +2247,14 @@ function renderHeader() {
   $("channel-lead").replaceChildren(...(pill ? [pill.lead] : []));
   // A direct message has no members to list: its icon opens the other agent's details.
   $("open-details").hidden = !(channel && isOwnDirect(channel));
-  const subscribed = Boolean(channel) && state.subscribed.has(channel.id);
+  const notifies = Boolean(channel) && notifiesHere(channel);
   for (const bell of document.querySelectorAll(".channel-bell")) {
     bell.hidden = !channel;
-    bell.textContent = bellGlyph(subscribed);
-    bell.title = bellTitle(subscribed);
-    bell.setAttribute("aria-pressed", String(subscribed));
+    bell.textContent = bellGlyph(notifies);
+    if (channel) bell.title = bellTitle(channel);
+    if (channel && isOwnDirect(channel)) bell.setAttribute("aria-label", bell.title);
+    else bell.removeAttribute("aria-label");
+    bell.setAttribute("aria-pressed", String(notifies));
   }
 }
 
@@ -3066,10 +3097,12 @@ const NOTIFY_WINDOW_MS = 5000;
 const NOTIFY_SUMMARY_LENGTH = 80;
 const PAGE_TITLE = document.title;
 
-// Why a live message notifies, if it does. A subscription wins over being addressed. Without an
-// agent only subscriptions count, and the own messages never do.
-function notifyReason(message, self, subscribed, scope) {
+// Why a live message notifies, if it does. A mute wins over everything: a muted own DM (its
+// channel is the one both directions share) never notifies. A subscription wins over being
+// addressed. Without an agent only subscriptions count, and the own messages never do.
+function notifyReason(message, self, subscribed, scope, muted) {
   if (self && message.from === self) return null;
+  if (muted.has(message.channel)) return null;
   if (subscribed.has(message.channel)) return "subscribed";
   if (scope === "subscribedOnly" || !self) return null;
   const directToSelf = message.channel.startsWith("dm:") && message.to === self;
@@ -3156,7 +3189,7 @@ const notifications = createCoalescer(showDesktopNotification);
 // Called for every live message. The history loaded on connect never comes here.
 function notifyAbout(message) {
   if (!settings.notifications) return;
-  if (!notifyReason(message, state.status.agent || "", state.subscribed, settings.notifyScope)) return;
+  if (!notifyReason(message, state.status.agent || "", state.subscribed, settings.notifyScope, state.muted)) return;
   if (message.channel === state.selected && looking()) return;
   if (desktopNotifications()) notifications.offer(message);
   else countNotified(message.channel);
