@@ -520,8 +520,17 @@ and keeps the session token, which it sends as a `Bearer` header.
 ### Layout
 
 - The channel list and the members panel are resized by dragging the handles next to them (double-click
-  resets, arrow keys adjust) and hidden with the header's "Channels" and "Members" buttons. Widths,
-  visibility and the message type filter are remembered in the browser's local storage.
+  resets, arrow keys adjust) and hidden with the header's buttons: a "<" chevron for the channel list
+  (">" when it is hidden) and a panel icon, a rectangle with a bar on its right side, for the members
+  panel. Widths, whether a docked panel is hidden and the message type filter are remembered in the
+  browser's local storage.
+- **Narrow windows.** Below 1200 px the members panel is not docked: the button opens it as a drawer
+  over the messages, under the header, and below 800 px the channel list is one too. A drawer starts
+  closed every time (so the choice above is for docked panels only), moves the focus into itself, and
+  closes with Esc, the button, a click on the dimmed messages, or, for the channel list, choosing a
+  conversation; focus then returns to the button. The header also drops its version (below 1000 px
+  of header width), then the logged-in line and the directory count (below 680 px) to keep the
+  conversation's name and its buttons in one row.
 - With a password set, the header shows "logged in" and a "Log out" button.
 - Texts that do not fit end in an ellipsis; hover for the full text.
 

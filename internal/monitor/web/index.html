@@ -49,7 +49,7 @@
   .handle.collapsed { cursor: default; pointer-events: none; }
   body.resizing { cursor: col-resize; user-select: none; }
   .toggle { flex: none; padding: 1px 8px; font-size: var(--font-s); background: var(--bg); color: var(--text); border-color: var(--border); }
-  .toggle[aria-pressed=false] { color: var(--muted); }
+  .toggle[aria-pressed=false], .toggle[aria-expanded=false] { color: var(--muted); }
   aside, main { background: var(--panel); min-height: 0; display: flex; flex-direction: column; }
   #sidebar, #sidebar-handle { background: var(--side-bg); color: var(--side-text); }
   #sidebar h1 { color: var(--side-text); }
@@ -278,6 +278,35 @@
     #composer:not(:focus-within, .filled) :is(select[name=type], #targets, #send-row button) { display: none; }
     #composer:not(:focus-within, .filled, .notice) #send-row { display: none; }
   }
+  /* Below a panel's width the panel floats: it leaves the grid and opens over the conversation as a
+     drawer (class <name>-open) under the header, so that the header's buttons stay reachable, with a
+     scrim behind that closes it. Above it the panel is docked. */
+  @media (min-width: 701px) {
+    #sidebar { grid-column: 1; } #sidebar-handle { grid-column: 2; } main { grid-column: 3; } #members-handle { grid-column: 4; } #members-panel { grid-column: 5; }
+    #app.sidebar-float #sidebar-handle, #app.members-float #members-handle { display: none; }
+    #app.sidebar-float #sidebar, #app.members-float #members-panel { position: fixed; top: var(--header-bottom, 0px); bottom: 0; z-index: 20; width: min(320px, 90vw); visibility: hidden; box-shadow: 0 0 24px rgb(0 0 0 / .3); outline: 0; }
+    #app.sidebar-float #sidebar { left: 0; transform: translateX(-100%); border-right: 1px solid var(--border); }
+    #app.members-float #members-panel { right: 0; transform: translateX(100%); border-left: 1px solid var(--border); }
+    #app.sidebar-float.sidebar-open #sidebar, #app.members-float.members-open #members-panel { visibility: visible; transform: none; }
+    @media (prefers-reduced-motion: no-preference) {
+      /* A drawer is visible from the first frame of opening (it has to be, to take focus) and until the last of closing. */
+      #app.sidebar-float #sidebar, #app.members-float #members-panel { transition: transform .15s ease-out, visibility 0s .15s; }
+      #app.sidebar-float.sidebar-open #sidebar, #app.members-float.members-open #members-panel { transition: transform .15s ease-out; }
+    }
+    /* The header gives up its least useful text first as the room for it shrinks, so that the conversation's name and the buttons always fit. */
+    header { container-type: inline-size; }
+    header .left, header .right { align-items: center; }
+    @container (max-width: 1000px) { #version { display: none; } }
+    @container (max-width: 680px) { #identity, #directory { display: none; } }
+    #scrim { position: fixed; inset: var(--header-bottom, 0px) 0 0; z-index: 19; background: rgb(0 0 0 / .35); }
+    /* The header's panel buttons: a chevron for the channel list, a panel icon with a bar on the right for the members panel. */
+    .icon-toggle { display: inline-grid; place-items: center; padding: 3px 6px; }
+    .toggle.icon-toggle svg { display: block; width: 18px; height: 18px; }
+    #toggle-members .label-text, #toggle-members .people-icon { display: none; }
+    .panel-icon .bar { fill: none; }
+    #toggle-members[aria-expanded=true] .panel-icon .bar { fill: currentColor; opacity: .35; }
+    #toggle-sidebar[aria-expanded=false] svg { transform: scaleX(-1); }
+  }
   #send-note { font-size: var(--font-s); color: var(--muted); }
   #send-note.error { color: var(--bad); }
   [hidden] { display: none !important; }
@@ -403,7 +432,7 @@
     header .right { flex: none; flex-wrap: nowrap; align-items: center; gap: 0; }
     header :is(#live, #pending, #directory, #identity, #version, #logout, #open-settings, #toggle-sidebar, .channel-bell) { display: none; }
     .icon-button, #toggle-members { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--text); }
-    #toggle-members .label-text, #send-row .label-text { display: none; }
+    #toggle-members .label-text, #toggle-members .panel-icon, #send-row .label-text { display: none; }
     :is(.icon-button, #toggle-members) svg { display: block; }
     :is(.icon-button, #toggle-members):is([aria-pressed=true], [aria-expanded=true]) { background: var(--hover); }
     .channel-head { flex: 1; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 16px 4px 12px; border-radius: 22px; background: var(--hover); }
@@ -479,6 +508,7 @@
   </form>
 </div>
 <div id="app" data-screen="home">
+  <div id="scrim" hidden></div>
   <aside id="sidebar" tabindex="-1">
     <div class="side-head">
       <div class="side-title"><h1>Agent Bus monitor</h1><div id="home-status" class="phone-only muted cut"></div></div>
@@ -497,7 +527,7 @@
     <header>
       <div class="left">
         <button class="icon-button" id="back" type="button" title="Conversations" aria-label="Back to the conversations"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
-        <button class="toggle" id="toggle-sidebar" type="button" title="Show or hide the channel list" aria-pressed="true">Channels</button>
+        <button class="toggle icon-toggle" id="toggle-sidebar" type="button" aria-label="Channel list" aria-controls="sidebar" aria-expanded="true"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
         <div class="channel-head">
           <span class="lead" id="channel-lead" aria-hidden="true"></span>
           <div class="channel-names"><span class="title cut" id="channel-title">Select a channel</span> <span class="muted cut" id="channel-description"></span> <button class="toggle channel-bell" id="channel-bell" type="button" aria-pressed="false" hidden></button></div>
@@ -507,7 +537,7 @@
         <button class="toggle open-settings" id="open-settings" type="button" title="Settings" aria-label="Settings" aria-haspopup="dialog">&#9881;</button>
         <button class="icon-button" id="toggle-tools" type="button" title="Search and filter" aria-label="Search and filter" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
         <button class="icon-button" id="open-details" type="button" title="Details" aria-label="Details" hidden><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button>
-        <button class="toggle" id="toggle-members" type="button" title="Show or hide the members panel" aria-label="Members" aria-pressed="true"><span class="label-text">Members</span><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.7a3.5 3.5 0 010 6.6M18 14.4c2.2.7 3.5 2.6 3.5 5.6"/></svg></button></div>
+        <button class="toggle icon-toggle" id="toggle-members" type="button" title="Show or hide the members panel" aria-label="Members" aria-controls="members-panel" aria-expanded="true"><span class="label-text">Members</span><svg class="icon panel-icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/><path class="bar" d="M15 4h4a2 2 0 012 2v12a2 2 0 01-2 2h-4z" stroke="none"/></svg><svg class="icon people-icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.7a3.5 3.5 0 010 6.6M18 14.4c2.2.7 3.5 2.6 3.5 5.6"/></svg></button></div>
     </header>
     <div id="search-bar">
       <input id="search" type="search" placeholder="Search all channels (press /)" aria-label="Search" autocomplete="off" spellcheck="false"
@@ -735,19 +765,21 @@ function saveSetting(key, value) {
 
 const LAYOUT_KEY = "bus-monitor-layout";
 const MIN_MAIN_PX = 280;
+// Below floatBelowPx a panel no longer docks beside the messages: it is a drawer the header button opens
+// (the channel list keeps its room longer, the members panel is the first to go).
 const PANELS = {
-  sidebar: { min: 160, max: 520, fallback: 260, side: 1, hideBelowPx: 640 },
-  members: { min: 140, max: 420, fallback: 220, side: -1, hideBelowPx: 900 },
+  sidebar: { min: 160, max: 520, fallback: 260, side: 1, floatBelowPx: 800 },
+  members: { min: 140, max: 420, fallback: 220, side: -1, floatBelowPx: 1200 },
 };
-// A panel the visitor has not hidden or shown yet follows the window: narrow ones go without it.
 const layout = { sidebar: PANELS.sidebar.fallback, members: PANELS.members.fallback };
 
 Object.assign(layout, loadSetting(LAYOUT_KEY, {}));
 
+// The visitor's choice (layout.<name>Hidden) is for a docked panel; a drawer always starts closed.
 function isHidden(name) {
   // With no members to show or manage the panel is only there for an agent's details.
   if (name === "members" && $("toggle-members").hidden && !state.detailAgent) return true;
-  return layout[name + "Hidden"] ?? innerWidth < PANELS[name].hideBelowPx;
+  return layout[name + "Hidden"] ?? false;
 }
 
 // On a phone (the stylesheet's breakpoint) the page has two screens, the list of conversations and one
@@ -755,15 +787,28 @@ function isHidden(name) {
 // the layout's widths and hidden flags do not apply.
 const phone = matchMedia("(max-width: 700px)");
 
-function isOpen(name) {
-  return phone.matches ? name === "members" && $("app").classList.contains("members-open") : !isHidden(name);
+function isFloating(name) {
+  return !phone.matches && innerWidth < PANELS[name].floatBelowPx;
 }
 
-function setMembersOpen(open) {
-  $("app").classList.toggle("members-open", open);
-  $("toggle-members").setAttribute("aria-pressed", String(open));
-  if (open) $("close-members").focus();
+function isOpen(name) {
+  if (phone.matches) return name === "members" && $("app").classList.contains("members-open");
+  return isFloating(name) ? $("app").classList.contains(name + "-open") : !isHidden(name);
 }
+
+// Opens or closes a drawer (the phone's members overlay is one too). Focus goes into the drawer when it
+// opens and back to its button when it closes from inside; two drawers never cover each other.
+function setDrawerOpen(name, open) {
+  const panel = $(name === "members" ? "members-panel" : "sidebar");
+  const focusWasInside = panel.contains(document.activeElement);
+  if (open) for (const other of Object.keys(PANELS)) $("app").classList.remove(other + "-open");
+  $("app").classList.toggle(name + "-open", open);
+  applyLayout();
+  if (open) (phone.matches ? $("close-members") : panel).focus();
+  else if (focusWasInside && !phone.matches) $("toggle-" + name).focus();
+}
+
+const setMembersOpen = (open) => setDrawerOpen("members", open);
 
 // Closes what is in front: an agent's details, else the members panel.
 function closeTopOverlay() {
@@ -775,12 +820,20 @@ function closeTopOverlay() {
 
 function applyLayout() {
   const app = $("app");
+  let drawerOpen = false;
   for (const name of Object.keys(PANELS)) {
-    const hidden = isHidden(name);
-    app.style.setProperty("--" + name + "-w", hidden ? "0px" : clampWidth(name, layout[name]) + "px");
-    $(name + "-handle").classList.toggle("collapsed", hidden);
-    $("toggle-" + name).setAttribute("aria-pressed", String(isOpen(name)));
+    const floating = isFloating(name);
+    if (!floating && !phone.matches) app.classList.remove(name + "-open");
+    const docked = !floating && !isHidden(name);
+    app.classList.toggle(name + "-float", floating);
+    app.style.setProperty("--" + name + "-w", docked ? clampWidth(name, layout[name]) + "px" : "0px");
+    $(name + "-handle").classList.toggle("collapsed", !docked);
+    $("toggle-" + name).setAttribute("aria-expanded", String(isOpen(name)));
+    drawerOpen ||= floating && isOpen(name);
   }
+  $("toggle-sidebar").title = isOpen("sidebar") ? "Hide the channel list" : "Show the channel list";
+  $("scrim").hidden = !drawerOpen;
+  app.style.setProperty("--header-bottom", document.querySelector("main > header").getBoundingClientRect().bottom + "px");
   saveSetting(LAYOUT_KEY, layout);
 }
 
@@ -788,7 +841,7 @@ function applyLayout() {
 function clampWidth(name, width) {
   const panel = PANELS[name];
   const other = name === "sidebar" ? "members" : "sidebar";
-  const otherUsed = isHidden(other) ? 0 : layout[other];
+  const otherUsed = isFloating(other) || isHidden(other) ? 0 : layout[other];
   const room = innerWidth - otherUsed - MIN_MAIN_PX - 2 * 6;
   return Math.round(Math.max(panel.min, Math.min(panel.max, room, width)));
 }
@@ -819,7 +872,7 @@ for (const [name, panel] of Object.entries(PANELS)) {
     if (step) { event.preventDefault(); resize(layout[name] + panel.side * step); }
   });
   $("toggle-" + name).addEventListener("click", () => {
-    if (phone.matches) setMembersOpen(!isOpen("members"));
+    if (phone.matches || isFloating(name)) setDrawerOpen(name, !isOpen(name));
     else { layout[name + "Hidden"] = !isHidden(name); applyLayout(); }
   });
 }
@@ -827,6 +880,11 @@ addEventListener("resize", applyLayout);
 applyLayout();
 
 $("close-members").addEventListener("click", () => setMembersOpen(false));
+$("scrim").addEventListener("click", () => { for (const name of Object.keys(PANELS)) setDrawerOpen(name, false); });
+// Choosing a conversation or an agent in the channel list drawer is the end of its job.
+$("sidebar").addEventListener("click", (event) => {
+  if (isFloating("sidebar") && event.target.closest("li.item") && !event.target.closest("button")) setDrawerOpen("sidebar", false);
+});
 // A phone has no "/" key, and little room for hints.
 function placeHints() {
   $("search").placeholder = phone.matches ? "Search all channels" : "Search all channels (press /)";
@@ -836,6 +894,7 @@ placeHints();
 phone.addEventListener("change", () => {
   placeHints();
   setMembersOpen(false);
+  setDrawerOpen("sidebar", false);
   applySettings();
   applyLayout();
   if (state.selected) renderMessages(false);
@@ -883,8 +942,12 @@ if (window.visualViewport) {
   visualViewport.addEventListener("resize", followViewport);
   followViewport();
 }
+// Escape closes what is in front: on a phone an overlay, elsewhere an open drawer. The search box
+// keeps its own Escape (it clears the search).
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !event.defaultPrevented && phone.matches && !document.querySelector("dialog[open]")) closeTopOverlay();
+  if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]")) return;
+  if (phone.matches) closeTopOverlay();
+  else if (event.target.id !== "search") for (const name of Object.keys(PANELS)) if (isFloating(name) && isOpen(name)) setDrawerOpen(name, false);
 });
 
 // A tap on a message shows its action button, which has no hover on a phone.
