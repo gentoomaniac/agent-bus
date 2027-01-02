@@ -3,6 +3,8 @@ import * as vscode from "vscode";
 import { ApiError } from "./api";
 import { inviteAgent, removeMember } from "./channelAdmin";
 import { describeChannel, destinationOf, dmChannelId } from "./channels";
+import { isOwnDirect } from "./conversations";
+import { Bell, bellOf, setNotifies } from "./notify";
 import { ChatState, FromWebview, PresenceMark, ToWebview, parseFromWebview } from "./protocol";
 import { buildQuery, hitPlace, scopeTerms } from "./search";
 import { Session } from "./session";
@@ -21,7 +23,7 @@ interface Chat {
   members: string[];
   focusComposer: boolean; // focus it once the page has drawn
   ready: boolean; // the page has asked for its state
-  subscribed: boolean; // what the page shows on its bell
+  bell: boolean; // whether the page shows its bell on
   reveal?: number; // a message to scroll to once the page has it
   olderError?: string; // why the last read of older messages failed; the page shows it on its button
 }
@@ -42,7 +44,7 @@ export class ChatPanels implements vscode.Disposable {
         if (chat.panel.visible) session.model.markRead(message.channel);
       }),
       session.onDidChange(() => {
-        this.chats.forEach((chat, channelId) => this.postSubscribed(channelId, chat));
+        this.chats.forEach((chat, channelId) => this.postBell(channelId, chat));
         const presence = this.presenceMarks();
         const json = JSON.stringify(presence);
         if (json === this.sentPresence) return;
@@ -51,7 +53,7 @@ export class ChatPanels implements vscode.Disposable {
       }),
       session.onDidRefresh(() => this.chats.forEach((chat, channelId) => void this.show(channelId, chat, chat.panel.visible))),
       vscode.workspace.onDidChangeConfiguration((change) => {
-        if (change.affectsConfiguration("agentMessenger.groupMessages") || change.affectsConfiguration("agentMessenger.avatars") || change.affectsConfiguration("agentMessenger.timeFormat")) this.chats.forEach((chat, channelId) => this.post(channelId, chat));
+        if (change.affectsConfiguration("agentMessenger.groupMessages") || change.affectsConfiguration("agentMessenger.avatars") || change.affectsConfiguration("agentMessenger.timeFormat") || change.affectsConfiguration("agentMessenger.notifications")) this.chats.forEach((chat, channelId) => this.post(channelId, chat));
       }),
     ];
   }
@@ -165,7 +167,7 @@ export class ChatPanels implements vscode.Disposable {
       retainContextWhenHidden: true,
       localResourceRoots: [vscode.Uri.joinPath(this.context.extensionUri, "dist")],
     });
-    const chat: Chat = { panel, dividerAfter: 0, members: [], focusComposer, ready: false, subscribed: this.session.prefs.subscribed.has(channelId) };
+    const chat: Chat = { panel, dividerAfter: 0, members: [], focusComposer, ready: false, bell: this.bellFor(channelId).on };
     this.chats.set(channelId, chat);
     panel.webview.html = this.html(panel.webview);
     panel.onDidDispose(() => {
@@ -224,7 +226,8 @@ export class ChatPanels implements vscode.Disposable {
         await vscode.window.showTextDocument(document, { preview: true });
       });
     } else if (message.type === "subscribe") {
-      this.session.prefs.setSubscribed(channelId, message.value); // its change event posts the new state
+      const channel = this.channelOf(channelId);
+      if (channel) setNotifies(channelId, isOwnDirect(channel, this.session.model.self), message.value, this.session.prefs, this.session.notifyMode); // its change event posts the new state
     } else if (message.type === "threaded") {
       await this.context.globalState.update(THREADED_KEY, message.value);
       this.chats.forEach((other, otherId) => this.post(otherId, other));
@@ -289,11 +292,16 @@ export class ChatPanels implements vscode.Disposable {
     if (chat.panel.visible) model.markRead(channelId);
   }
 
-  private postSubscribed(channelId: string, chat: Chat): void {
-    const value = this.session.prefs.subscribed.has(channelId);
-    if (value === chat.subscribed) return;
-    chat.subscribed = value;
-    void chat.panel.webview.postMessage({ type: "subscribed", value } satisfies ToWebview);
+  private bellFor(channelId: string): Bell {
+    const channel = this.channelOf(channelId);
+    return bellOf(channelId, channel !== undefined && isOwnDirect(channel, this.session.model.self), this.session.prefs, this.session.notifyMode);
+  }
+
+  private postBell(channelId: string, chat: Chat): void {
+    const bell = this.bellFor(channelId);
+    if (bell.on === chat.bell) return;
+    chat.bell = bell.on;
+    void chat.panel.webview.postMessage({ type: "bell", bell } satisfies ToWebview);
   }
 
   private presenceMarks(): Record<string, PresenceMark> {
@@ -306,7 +314,7 @@ export class ChatPanels implements vscode.Disposable {
     if (!channel || !model.status) return;
     const destination = destinationOf(channel, model.self);
     const canWrite = destination !== undefined;
-    chat.subscribed = this.session.prefs.subscribed.has(channelId);
+    chat.bell = this.bellFor(channelId).on;
     const state: ChatState = {
       title: describeChannel(channel),
       description: channel.description,
@@ -319,7 +327,7 @@ export class ChatPanels implements vscode.Disposable {
       olderError: chat.olderError,
       members: chat.members,
       canManageMembers: model.status.can_send && channel.kind === "group",
-      subscribed: chat.subscribed,
+      bell: this.bellFor(channelId),
       groupMessages: vscode.workspace.getConfiguration("agentMessenger").get<boolean>("groupMessages", true),
       avatars: vscode.workspace.getConfiguration("agentMessenger").get<boolean>("avatars", true),
       timeFormat: vscode.workspace.getConfiguration("agentMessenger").get<string>("timeFormat") === "relative" ? "relative" : "absolute",

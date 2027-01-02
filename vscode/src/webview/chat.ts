@@ -4,6 +4,7 @@ import { continuesGroup, insertMessage, olderButtonText, showsTypeTag } from "..
 import { parsePresenceMarks } from "../protocol";
 import { Chip, chipTerm, snippetParts, withChip } from "../search";
 import type { ChatState, FromWebview, ParentView, PresenceMark, SearchHitView, ToWebview } from "../protocol";
+import type { Bell } from "../notify";
 import { avatarColor, initialsOf } from "../avatar";
 import { presenceClass } from "../presence";
 import { conversationSubtitle } from "../statusText";
@@ -73,11 +74,11 @@ function renderTime(message: Message, className: string): HTMLElement {
   return time;
 }
 
-function showSubscribed(subscribed: boolean): void {
-  bellToggle.textContent = subscribed ? "🔔" : "🔕";
-  bellToggle.title = subscribed ? "Subscribed: every new message notifies. Click to unsubscribe" : "Subscribe: notify for every new message here";
-  bellToggle.setAttribute("aria-label", subscribed ? "Unsubscribe from notifications" : "Subscribe to notifications");
-  bellToggle.setAttribute("aria-pressed", String(subscribed));
+function showBell(bell: Bell): void {
+  bellToggle.textContent = bell.on ? "🔔" : "🔕";
+  bellToggle.title = bell.title;
+  bellToggle.setAttribute("aria-label", bell.title);
+  bellToggle.setAttribute("aria-pressed", String(bell.on));
 }
 
 // Asks the host to open the record as stored, in an editor tab.
@@ -642,7 +643,7 @@ function showState(next: ChatState): void {
   document.body.dataset.avatars = next.avatars ? "on" : "off";
   document.getElementById("heading")!.textContent = next.title;
   threadsToggle.setAttribute("aria-pressed", String(next.threaded));
-  showSubscribed(next.subscribed);
+  showBell(next.bell);
   composer.hidden = !next.canSend;
   showNote();
   textInput.placeholder = isDirect() ? "Message " + next.defaultTarget : `Message ${next.title.replace(/^# /, "#")} (Enter sends, Shift+Enter for a new line)`;
@@ -863,7 +864,7 @@ window.addEventListener("message", (event: MessageEvent<ToWebview>) => {
   else if (data.type === "olderDone") olderAskedAt = undefined;
   else if (data.type === "focusComposer") textInput.focus();
   else if (data.type === "activated") activate();
-  else if (data.type === "subscribed") showSubscribed(data.value);
+  else if (data.type === "bell") showBell(data.bell);
   else if (data.type === "presence") {
     presence = parsePresenceMarks(data.presence);
     paintDots();

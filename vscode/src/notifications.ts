@@ -1,7 +1,9 @@
 import * as vscode from "vscode";
 import { ChatPanels } from "./chat";
 import { describeChannel } from "./channels";
-import { Coalescer, describeNotification, muteLabel, notifyReason, parseNotifyMode } from "./notify";
+import { isOwnDirect, otherAgent } from "./conversations";
+import { Coalescer, describeNotification, muteLabel, notifyReason, setNotifies } from "./notify";
+import { shortName } from "./names";
 import { Session } from "./session";
 import { Message } from "./types";
 
@@ -10,8 +12,7 @@ import { Message } from "./types";
 export function showNotifications(session: Session, chats: ChatPanels): vscode.Disposable {
   const coalescer = new Coalescer<Message>((batch) => void notify(session, chats, batch));
   const subscription = session.onDidReceiveMessage((message) => {
-    const mode = parseNotifyMode(vscode.workspace.getConfiguration("agentMessenger").get("notifications"));
-    if (!notifyReason(message, session.model.self, session.prefs.subscribed, mode)) return;
+    if (!notifyReason(message, session.model.self, session.prefs.subscribed, session.prefs.muted, session.notifyMode)) return;
     if (chats.isLooking(message.channel)) return;
     coalescer.offer(message);
   });
@@ -28,17 +29,18 @@ async function notify(session: Session, chats: ChatPanels, batch: Message[]): Pr
     return;
   }
   const reason = session.prefs.subscribed.has(first.channel) ? "subscribed" : "targeted";
-  const mute = muteLabel(reason, label);
+  const ownDirect = channel !== undefined && isOwnDirect(channel, session.model.self);
+  const mute = muteLabel(reason, label, ownDirect ? shortName(otherAgent(channel, session.model.self)) : undefined);
   const choice = await vscode.window.showInformationMessage(describeNotification(first, label), "Open", mute);
   if (choice === "Open") await chats.jumpTo(first.channel, first.sequence);
-  else if (choice === mute) await muteChannel(session, first, reason);
+  else if (choice === mute) await muteChannel(session, first, reason, ownDirect);
 }
 
-// A subscribed channel is unsubscribed; for mail that is only addressed to the agent, the only
-// thing to mute is the setting.
-async function muteChannel(session: Session, message: Message, reason: "subscribed" | "targeted"): Promise<void> {
-  if (reason === "subscribed") {
-    session.prefs.setSubscribed(message.channel, false);
+// A subscribed channel is unsubscribed and an own DM muted; for mail that is only addressed to
+// the agent, the only thing to mute is the setting.
+async function muteChannel(session: Session, message: Message, reason: "subscribed" | "targeted", ownDirect: boolean): Promise<void> {
+  if (ownDirect || reason === "subscribed") {
+    setNotifies(message.channel, ownDirect, false, session.prefs, session.notifyMode);
     return;
   }
   const turnOff = "Turn Off";

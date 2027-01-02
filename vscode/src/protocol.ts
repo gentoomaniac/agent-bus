@@ -1,3 +1,4 @@
+import type { Bell } from "./notify";
 import { CHIP_KEYS, Chip } from "./search";
 import { Message, SearchHit } from "./types";
 
@@ -21,7 +22,7 @@ export interface ChatState {
   members: string[]; // agents the target picker offers, besides @all
   canManageMembers: boolean; // the pane offers to invite and remove: a group channel, and the monitor can send
   defaultTarget: string; // @all in a channel, the recipient in a direct message
-  subscribed: boolean; // every message of the channel notifies (shared through the monitor)
+  bell: Bell; // whether the channel notifies (shared through the monitor)
   groupMessages: boolean; // follow-ups of the same sender share one header (the setting agentMessenger.groupMessages)
   avatars: boolean; // an initials tile before each sender's messages (the setting agentMessenger.avatars)
   timeFormat: "absolute" | "relative"; // the setting agentMessenger.timeFormat
@@ -45,7 +46,7 @@ export type ToWebview =
   | { type: "state"; state: ChatState }
   | { type: "message"; message: Message }
   | { type: "presence"; presence: Record<string, PresenceMark> } // a presence event: only the dots change
-  | { type: "subscribed"; value: boolean } // the subscription changed, here or in another client
+  | { type: "bell"; bell: Bell } // the subscription or mute changed, here or in another client, or the notification mode did
   | { type: "sendResult"; error?: string }
   | { type: "olderDone" } // the host has finished the older-messages request, whether or not a state came with it
   | { type: "focusComposer" }
@@ -67,7 +68,7 @@ export type FromWebview =
   | { type: "send"; draft: Draft }
   | { type: "threaded"; value: boolean }
   | { type: "shownTypes"; value: string[] }
-  | { type: "subscribe"; value: boolean } // subscribe the channel or unsubscribe it
+  | { type: "subscribe"; value: boolean } // turn the bell on (subscribe, unmute) or off (unsubscribe, mute)
   | { type: "parent"; id: string } // look up a message by ID: the parent of a reply that is not loaded
   | { type: "raw"; sequence: number } // open the record as stored
   | { type: "search"; run: number; chips: Chip[]; text: string; allChannels: boolean; cursor?: string }

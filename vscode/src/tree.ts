@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import { categorize, describeChannel } from "./channels";
 import { ambiguousNames, conversationSides, isOwnDirect, otherAgent, splitDirects } from "./conversations";
 import { isOffline, visibleAgents } from "./agentList";
+import { bellOf } from "./notify";
 import { dmAgents, groupBy, ownerOf, shortName } from "./names";
 import { ago, contextLong, contextShort, describePresence, noHooksLong, recentActivity, wakeDetail, wakeWarning } from "./presence";
 import { Session } from "./session";
@@ -141,15 +142,22 @@ export class AgentMessengerTree implements vscode.TreeDataProvider<Node> {
     const unread = this.model.unreadCount(channel.id);
     item.id = channel.id;
     const favourite = this.session.prefs.favourites.has(channel.id);
-    const subscribed = this.session.prefs.subscribed.has(channel.id);
-    // The context value says which of the star and bell actions the menu offers, and ".group" that
-    // members can be invited.
-    item.contextValue = (subscribed ? (favourite ? "subscribedFavouriteChannel" : "subscribedChannel") : favourite ? "favouriteChannel" : "channel") +
-      (channel.kind === "group" ? ".group" : "");
-    item.description = [unread > 0 ? String(unread) : "", subscribed ? "🔔" : ""].filter(Boolean).join(" ") || undefined;
+    const { prefs } = this.session;
+    const subscribed = prefs.subscribed.has(channel.id);
+    const ownDirect = isOwnDirect(channel, this.model.self);
+    // The context value says which of the star and bell actions the menu offers, ".group" that
+    // members can be invited, and ".notifying" or ".silent" what the bell of an own DM does; that
+    // one mutes and unmutes, the bell of a channel subscribes and unsubscribes.
+    const base = favourite ? "favouriteChannel" : "channel";
+    item.contextValue = ownDirect
+      ? base + (bellOf(channel.id, true, prefs, this.session.notifyMode).on ? ".notifying" : ".silent")
+      : (subscribed ? (favourite ? "subscribedFavouriteChannel" : "subscribedChannel") : base) + (channel.kind === "group" ? ".group" : "");
+    // An own DM notifies by default, so only a mute (or, in the mode "subscribedOnly", a subscription) is marked.
+    const bell = ownDirect && prefs.muted.has(channel.id) ? "🔕" : subscribed ? "🔔" : "";
+    item.description = [unread > 0 ? String(unread) : "", bell].filter(Boolean).join(" ") || undefined;
     item.tooltip = channel.description || describeChannel(channel);
     item.iconPath = new vscode.ThemeIcon("comment-discussion");
-    if (channel.kind === "dm") this.directItem(item, channel, unread, subscribed);
+    if (channel.kind === "dm") this.directItem(item, channel, unread, bell);
     item.command = { command: "agentMessenger.openChannel", title: "Open", arguments: [channel.id] };
     return item;
   }
@@ -158,9 +166,8 @@ export class AgentMessengerTree implements vscode.TreeDataProvider<Node> {
   // dimmed in the description where the name alone is ambiguous, then the unread count. Between two
   // other agents: "a ⇄ b" and how long ago it was active, with no unread count: they are not the owner's to answer.
   // Both keep the full IDs in the tooltip.
-  private directItem(item: vscode.TreeItem, channel: Channel, unread: number, subscribed: boolean): void {
+  private directItem(item: vscode.TreeItem, channel: Channel, unread: number, bell: string): void {
     const { self } = this.model;
-    const bell = subscribed ? "🔔" : "";
     if (isOwnDirect(channel, self)) {
       const other = otherAgent(channel, self);
       item.label = shortName(other);

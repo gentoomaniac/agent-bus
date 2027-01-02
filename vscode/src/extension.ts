@@ -1,7 +1,9 @@
 import * as vscode from "vscode";
 import { createChannel, inviteAgent } from "./channelAdmin";
 import { ChatPanels } from "./chat";
+import { isOwnDirect } from "./conversations";
 import { newDirectMessage } from "./newDirect";
+import { setNotifies } from "./notify";
 import { Session } from "./session";
 import { searchMessages } from "./searchPicker";
 import { AgentMessengerTree, Node, SECTIONS } from "./tree";
@@ -52,8 +54,10 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("agentMessenger.openWaiting", (channelId: string, sequence: number) => chats.jumpTo(channelId, sequence).catch((error) => session.report(error))),
     vscode.commands.registerCommand("agentMessenger.addFavourite", (node: Node) => setFavourite(session, node, true)),
     vscode.commands.registerCommand("agentMessenger.removeFavourite", (node: Node) => setFavourite(session, node, false)),
-    vscode.commands.registerCommand("agentMessenger.subscribe", (node: Node) => setSubscribed(session, node, true)),
-    vscode.commands.registerCommand("agentMessenger.unsubscribe", (node: Node) => setSubscribed(session, node, false)),
+    vscode.commands.registerCommand("agentMessenger.subscribe", (node: Node) => setBell(session, node, true)),
+    vscode.commands.registerCommand("agentMessenger.unsubscribe", (node: Node) => setBell(session, node, false)),
+    vscode.commands.registerCommand("agentMessenger.mute", (node: Node) => setBell(session, node, false)),
+    vscode.commands.registerCommand("agentMessenger.unmute", (node: Node) => setBell(session, node, true)),
     vscode.commands.registerCommand("agentMessenger.messageAgent", (node: Node) => node.kind === "agent" && chats.openDirect(node.agent.id)),
     vscode.commands.registerCommand("agentMessenger.copyAgentId", (node: Node) => node.kind === "agent" && vscode.env.clipboard.writeText(node.agent.id)),
     vscode.commands.registerCommand("agentMessenger.inviteAgent", (node: Node) => node.kind === "channel" && inviteAgent(session, chats, node.channel.id)),
@@ -66,6 +70,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("agentMessenger.logout", () => session.logout()),
     vscode.workspace.onDidChangeConfiguration((change) => {
       if (change.affectsConfiguration("agentMessenger.url")) void session.start();
+      if (change.affectsConfiguration("agentMessenger.notifications")) views.forEach(({ tree }) => tree.refresh()); // the bell of an own DM follows the mode
       if (change.affectsConfiguration("agentMessenger.showOfflineAgents")) {
         agentsTree.refresh();
         updateViews();
@@ -84,8 +89,9 @@ function setFavourite(session: Session, node: Node, favourite: boolean): void {
   if (node.kind === "channel") session.prefs.setFavourite(node.channel.id, favourite);
 }
 
-function setSubscribed(session: Session, node: Node, subscribed: boolean): void {
-  if (node.kind === "channel") session.prefs.setSubscribed(node.channel.id, subscribed);
+// The bell of a channel or own DM on (notify) or off (subscribe and unsubscribe, mute and unmute).
+function setBell(session: Session, node: Node, on: boolean): void {
+  if (node.kind === "channel") setNotifies(node.channel.id, isOwnDirect(node.channel, session.model.self), on, session.prefs, session.notifyMode);
 }
 
 export function deactivate(): void {}

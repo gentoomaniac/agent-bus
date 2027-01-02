@@ -48,6 +48,11 @@ class FakeMonitor implements PrefsApi {
     this.stored.subscribed = channels;
     return this.stored;
   }
+  async putMuted(channels: string[]) {
+    await this.request();
+    this.stored.muted = channels;
+    return this.stored;
+  }
   async putCollapsed(sections: string[]) {
     await this.request();
     this.stored.collapsed = sections;
@@ -136,6 +141,20 @@ test("setSubscribed sends the list, and the echo of an own change does not undo 
   prefs.setSubscribed("a", false);
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(monitor.stored.subscribed, ["b"]);
+});
+
+test("setMuted sends the list, and a monitor without mutes leaves it empty", async () => {
+  const { prefs, monitor } = newPrefs();
+  await prefs.load();
+  prefs.setMuted("dm:a:b", true);
+  prefs.setMuted("dm:a:c", true);
+  prefs.setMuted("dm:a:b", false);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(monitor.stored.muted, ["dm:a:c"]);
+  prefs.apply({ read: {}, favourites: [], subscribed: [], muted: ["dm:x:y"], collapsed: [] });
+  assert.deepEqual([...prefs.muted], ["dm:x:y"]);
+  prefs.apply({ read: {}, favourites: [], subscribed: [], collapsed: [] });
+  assert.deepEqual([...prefs.muted], []);
 });
 
 test("the echo of an own change does not undo a newer one that is still to be sent", async () => {

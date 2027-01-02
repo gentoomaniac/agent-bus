@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import { Api, ApiError } from "./api";
 import { followEvents } from "./events";
 import { Model } from "./model";
+import { NotifyMode, parseNotifyMode } from "./notify";
 import { LegacyPrefs, Prefs } from "./prefs";
 import { Message, ServerPrefs } from "./types";
 
@@ -23,6 +24,10 @@ export class Session implements vscode.Disposable {
   private hasToken = false;
   loginRequired = false; // the monitor refused our token (or we have none): no connection to show
   readonly log = vscode.window.createOutputChannel("Agent Bus");
+
+  get notifyMode(): NotifyMode {
+    return parseNotifyMode(vscode.workspace.getConfiguration("agentMessenger").get("notifications"));
+  }
 
   readonly onDidChange = this.changeEmitter.event;
   readonly onDidReceiveMessage = this.messageEmitter.event;

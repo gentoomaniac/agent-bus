@@ -336,12 +336,18 @@ for a channel whose panel is visible and active in a focused window.
 
 With no agent on the monitor, only subscriptions notify.
 
+A direct message with the monitor's agent (an own DM) notifies unless it is muted. The mode
+`subscribedOnly` takes that default away, so such a DM then notifies only when its bell is switched
+on (which subscribes it), and `off` silences everything. A mute is stored on the monitor with the
+other preferences, so it also shows in the web monitor, and the other way round.
+
 | Part | Behaviour |
 |---|---|
 | **Open** | opens the channel's panel and scrolls to the message |
-| **Mute <channel>** | unsubscribes a subscribed channel; for a message that only notified because it was addressed to you it reads "Turn off @-notifications" and sets the setting to `subscribedOnly` |
+| **Mute <channel>** | unsubscribes a subscribed channel; in an own DM it reads **Mute <partner>** and mutes that conversation; for a message that only notified because it was addressed to you it reads "Turn off @-notifications" and sets the setting to `subscribedOnly` |
 | Bursts | at most one notification every 5 seconds; what arrives in between comes as one "N new messages" notification |
 | Subscribe | the bell on a channel or conversation in the tree (on hover), "Subscribe to Notifications" in its context menu, or the bell in the panel header. A subscribed one shows a bell after its unread count |
+| Mute | the same bell on an own DM (in the Direct messages list), "Mute Notifications" or "Notify for This Conversation" in its context menu, or the bell in the panel header, whose tooltip says which. A muted one shows a crossed bell after its unread count |
 
 ### Differences from the web monitor's look
 
@@ -420,6 +426,7 @@ a newer release itself:
 | Invite Agent…                                 | context menu of a group channel, and its chat panel ([channel actions](#channel-actions)) |
 | Add to / Remove from Favourites               | the star in the tree and its context menu                      |
 | Subscribe to / Unsubscribe from Notifications | the bell in the tree and its context menu                      |
+| Mute Notifications / Notify for This Conversation | the bell on an own DM in the tree and its context menu       |
 | Message Agent, Copy Agent ID                  | the context menu of an agent in the tree                       |
 
 ## Login and the token

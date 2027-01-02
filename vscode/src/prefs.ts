@@ -8,6 +8,7 @@ export interface PrefsApi {
   postRead(updates: Record<string, number>): Promise<Record<string, number>>; // answers the merged markers
   putFavourites(channels: string[]): Promise<ServerPrefs>; // answer the new prefs
   putSubscribed(channels: string[]): Promise<ServerPrefs>;
+  putMuted(channels: string[]): Promise<ServerPrefs>;
   putCollapsed(sections: string[]): Promise<ServerPrefs>;
 }
 
@@ -18,17 +19,18 @@ export interface LegacyPrefs {
   collapsed: string[];
 }
 
-// The owner's read markers, favourites, subscriptions and folded sections, shared with every client through the
+// The owner's read markers, favourites, subscriptions, mutes and folded sections, shared with every client through the
 // monitor. They are kept in memory too, so the extension still works against a monitor without
 // prefs (an older one): nothing is sent then.
 export class Prefs implements ReadStore {
   readonly favourites = new Set<string>();
   readonly subscribed = new Set<string>(); // channels whose messages notify
+  readonly muted = new Set<string>(); // own direct messages whose messages do not
   readonly collapsed = new Set<string>();
   private readonly read = new Map<string, number>();
   private readonly unsent = new Map<string, number>();
   private flushing: Promise<void> | undefined;
-  private replacing: Promise<unknown> = Promise.resolve(); // favourites, subscriptions and collapsed go out in the order they were changed
+  private replacing: Promise<unknown> = Promise.resolve(); // favourites, subscriptions, mutes and collapsed go out in the order they were changed
   private replacements = 0; // changes not yet on the server: its echo must not undo them
   private online = false;
 
@@ -82,6 +84,14 @@ export class Prefs implements ReadStore {
     this.onChange();
   }
 
+  setMuted(channelId: string, muted: boolean): void {
+    if (this.muted.has(channelId) === muted) return;
+    if (muted) this.muted.add(channelId);
+    else this.muted.delete(channelId);
+    this.replace(() => this.api.putMuted([...this.muted]));
+    this.onChange();
+  }
+
   setCollapsed(section: string, collapsed: boolean): void {
     if (this.collapsed.has(section) === collapsed) return;
     if (collapsed) this.collapsed.add(section);
@@ -107,6 +117,7 @@ export class Prefs implements ReadStore {
     if (this.replacements === 0) {
       replaceAll(this.favourites, server.favourites);
       replaceAll(this.subscribed, server.subscribed ?? []);
+      replaceAll(this.muted, server.muted ?? []);
       replaceAll(this.collapsed, server.collapsed);
     }
     this.onChange();

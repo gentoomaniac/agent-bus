@@ -90,6 +90,10 @@ export class Api {
   putSubscribed(channels: string[]): Promise<ServerPrefs> {
     return this.json("/api/v1/prefs/subscribed", channels, "PUT");
   }
+
+  putMuted(channels: string[]): Promise<ServerPrefs> {
+    return this.json("/api/v1/prefs/muted", channels, "PUT");
+  }
   putCollapsed(sections: string[]): Promise<ServerPrefs> {
     return this.json("/api/v1/prefs/collapsed", sections, "PUT");
   }
